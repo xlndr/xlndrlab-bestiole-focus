@@ -125,3 +125,14 @@ test('reprise sans compter de sortie, journal relu filtré', () => {
   const l = BF.loadState({ log: [{ t: '2027-01-01', type: 'x', at: '2027-01-01T10:00' }, { t: '2027-01-01', type: 'y', ts: 1797264394000 }, { t: '2027-01-01', type: 'ok', valeur: 4 }] }, fixed).log;
   assert.deepEqual(l.map(e => e.type), ['ok']);
 });
+
+test('raccourcis d’icône : action lue dans l’adresse', () => {
+  const s = BF.freshState(() => 0.5);
+  s.dur = 45;
+  assert.deepEqual(BF.shortcutAction('?action=lancer', s), { type: 'lancer', dur: 45 });
+  s.run = { start: 1 };
+  assert.deepEqual(BF.shortcutAction('?action=lancer', s), { type: 'deja' });
+  assert.deepEqual(BF.shortcutAction('?action=jardin', s), { type: 'jardin' });
+  assert.equal(BF.shortcutAction('', s), null);
+  assert.equal(BF.shortcutAction('?action=pirate', s), null);
+});
