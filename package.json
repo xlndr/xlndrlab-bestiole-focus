@@ -1,0 +1,11 @@
+{
+  "name": "bestiole-focus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bestiole focus : une bestiole pixel qui grandit quand tu lâches ton téléphone (PWA hors ligne, xlndr lab)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "icons": "node scripts/icons.cjs",
+    "serve": "npx http-server www -p 8080 -c-1"
+  }
+}

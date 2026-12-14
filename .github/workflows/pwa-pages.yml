@@ -1,0 +1,75 @@
+# xlndr lab · modèle CI « type A/B front » : PWA statique publiée sur GitHub Pages (v0)
+# Copier dans .github/workflows/pwa-pages.yml, puis régler les 3 variables ci-dessous.
+# - PR et main : contrôle des secrets, tests, contrôle PWA, test navigateur, artefact de préprod.
+# - Tag vX.Y.Z (ou lancement manuel sur un tag) : publication en prod (accord du pilote demandé AVANT de pousser le tag).
+# Domaine perso : à régler une fois dans Settings > Pages > Custom domain (le fichier CNAME est ignoré par Actions).
+name: PWA (Pages)
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+env:
+  APP_DIR: www                                    # dossier publié
+  APP_URL: https://bestiole-focus.xlndrlab.online/  # adresse publique (domaine perso)
+  SW_FILE: www/sw.js                              # doit contenir le numéro de version du tag
+permissions: { contents: read }
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }                  # tout l'historique, pour la recherche de secrets
+      - name: Aucun secret dans l'historique (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source /repo --redact --no-banner
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Dépendances et tests (si présents)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; fi
+          if [ -f package.json ] && node -e "process.exit(require('./package.json').scripts?.test?0:1)"; then npm test; else echo "Pas de script test"; fi
+      - name: Contrôle PWA
+        run: |
+          set -e
+          test -f "$APP_DIR/index.html"
+          M=$(ls "$APP_DIR"/manifest.webmanifest "$APP_DIR"/manifest.json 2>/dev/null | head -1); test -n "$M"
+          node -e "const m=JSON.parse(require('fs').readFileSync('$M','utf8')); for (const k of ['name','start_url','icons']) if(!m[k]) {console.error('manifeste : '+k+' manquant'); process.exit(1)}"
+          if [ -f "$SW_FILE" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              V="${GITHUB_REF_NAME#v}"; grep -q "$V" "$SW_FILE" || { echo "Le service worker ne porte pas la version $V : changer VERSION"; exit 1; }
+            fi
+          fi
+          ! grep -rIl --exclude-dir=node_modules -E 'xlndr\.github\.io' "$APP_DIR" || { echo "Adresse github.io en dur : utiliser des chemins relatifs"; exit 1; }
+      - name: Test navigateur (accueil sans erreur)
+        run: |
+          npm i --no-save --no-package-lock playwright@1 http-server@14 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          npx http-server "$APP_DIR" -p 8080 -s & sleep 2
+          node -e "
+          const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();const e=[];
+          p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&e.push(m.text()));
+          const r=await p.goto('http://localhost:8080/');if(!r.ok())throw new Error('HTTP '+r.status());
+          await p.waitForTimeout(1500);await b.close();if(e.length){console.error(e.join('\n'));process.exit(1)}console.log('Accueil OK')})()"
+          SHOT_DIR=/tmp node test/smoke.cjs
+      - name: Préprod (site complet téléchargeable)
+        uses: actions/upload-pages-artifact@v3
+        with: { path: '${{ env.APP_DIR }}' }
+
+  prod:
+    needs: verifier
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ env.APP_URL }}' }   # dépôt public : ajouter « Required reviewers = xlndr » pour un clic d'accord
+    concurrency: { group: pages, cancel-in-progress: false }
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: d
+        uses: actions/deploy-pages@v4
+      - name: Vérifier l'adresse publique
+        run: |
+          for i in 1 2 3 4 5 6; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL") && [ "$c" = 200 ] && { echo "En ligne : $APP_URL"; exit 0; }
+            sleep 20; done
+          echo "::warning::$APP_URL ne répond pas 200 (DNS ou domaine perso pas encore réglé ?). Adresse Pages : ${{ steps.d.outputs.page_url }}"
