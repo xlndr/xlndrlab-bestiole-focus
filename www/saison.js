@@ -147,6 +147,7 @@
    */
   function ambiance(id, opts) {
     opts = opts || {};
+    if (id && id === AMB.id && document.getElementById('xs-guirlande')) return id; // déjà affichée : on ne relance pas la neige
     const html = document.documentElement;
     if (AMB.id && AMB.id !== id) html.classList.remove('xs-' + AMB.id);
     clearTimeout(AMB.timer);
