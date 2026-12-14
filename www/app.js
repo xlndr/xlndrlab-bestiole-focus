@@ -323,9 +323,10 @@
 
   // Reprise d'une séance après fermeture ou rechargement
   $('say').textContent = pick(SAY.idle);
+  let justEnded = false; // séance terminée pendant l'absence : on montre d'abord son résultat
   if (s.run) {
     const res = BF.resume(s); save();
-    if (res === 'ok' || res === 'fane') ended(res); else wakeOn();
+    if (res === 'ok' || res === 'fane') { ended(res); justEnded = true; } else wakeOn();
   }
   syncSettings(); render();
 
@@ -334,7 +335,7 @@
   if (sc) {
     history.replaceState(null, '', location.pathname); // un rechargement ne relance pas de séance
     log('raccourci', { action: sc.type });
-    if (sc.type === 'lancer') { $('go').onclick(); toast('Séance de ' + sc.dur + ' min lancée depuis le raccourci'); }
+    if (sc.type === 'lancer' && !justEnded) { $('go').onclick(); toast('Séance de ' + sc.dur + ' min lancée depuis le raccourci'); }
     else if (sc.type === 'deja') toast('Une séance est déjà en cours');
     else if (sc.type === 'jardin') { const b = document.querySelector('nav [data-tab=garden]'); if (b) b.click(); }
   }
