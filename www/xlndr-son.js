@@ -188,11 +188,16 @@
       if (o.piste && PISTES[o.piste]) piste = o.piste;
       if (o.volume != null) volume = o.volume;
       voulue = o.musique !== false;
+      // Sur mobile, seul un appui terminé (pointerup / touchend / click) débloque l'audio :
+      // l'écouteur reste en place et relance la musique tant que le contexte n'est pas « running »
+      // (premier appui, retour d'arrière-plan, interruption iOS).
       var go = function () {
-        g.removeEventListener('pointerdown', go, true); g.removeEventListener('keydown', go, true);
-        if (!coupe && voulue) lancer();
+        if (coupe || !voulue) return;
+        if (ctx && ctx.state === 'running' && timer) return;
+        if (ctx && ctx.state !== 'running' && ctx.resume) ctx.resume();
+        lancer();
       };
-      g.addEventListener('pointerdown', go, true); g.addEventListener('keydown', go, true);
+      ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (ev) { g.addEventListener(ev, go, true); });
       document.addEventListener('visibilitychange', function () {
         if (!ctx) return;
         if (document.hidden) { arreter(true); ctx.suspend && ctx.suspend(); }
