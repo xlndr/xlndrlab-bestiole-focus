@@ -1,13 +1,13 @@
 /* Bestiole focus : logique pure (sans DOM), testée par `npm test`.
    Navigateur : window.BF ; Node : require('./www/logic.js'). */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.BF = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./saison.js'));
+  else root.BF = factory(root.XS);
+})(typeof self !== 'undefined' ? self : this, function (XS) {
   'use strict';
 
   const APP = 'bestiole-focus';
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.3';
   const STORE_KEY = 'bf_v1';
   const LOG_MAX = 200, SESS_MAX = 1000;
   const DURATIONS = [10, 25, 45, 60]; // minutes proposées
@@ -21,7 +21,8 @@
     { id: 'mousse', nom: 'Mousse', libre: false, corps: '#b8f0e0', ombre: '#6fc9b0', feuille: '#2a9d8f', fleur: '#ffffff', graine: '#8d6e63' },
     { id: 'braise', nom: 'Braise', libre: false, corps: '#ffb38a', ombre: '#e9775a', feuille: '#c0392b', fleur: '#ffe066', graine: '#6d4c41' },
     { id: 'givre', nom: 'Givre', libre: false, corps: '#d6e8ff', ombre: '#94b4ea', feuille: '#4a78d0', fleur: '#e7f2ff', graine: '#7f8fa6' },
-    { id: 'cosmo', nom: 'Cosmo', libre: false, corps: '#d9c4ff', ombre: '#a284ee', feuille: '#5b3cc4', fleur: '#ff8fc8', graine: '#4a3f6b' }
+    { id: 'cosmo', nom: 'Cosmo', libre: false, corps: '#d9c4ff', ombre: '#a284ee', feuille: '#5b3cc4', fleur: '#ff8fc8', graine: '#4a3f6b' },
+    { id: 'noel', nom: 'Lutin', libre: true, saison: 'noel', bonnet: true, corps: '#3fae5a', ombre: '#24803f', feuille: '#1f5e33', fleur: '#ffd34e', graine: '#8d5a3b', coeur: '#fff3a8' }
   ];
 
   function dayKey(d) {
@@ -49,6 +50,8 @@
       dur: DUR_DEFAULT,
       mode: 'strict',
       sp: 'pepin',
+      saisonVue: '',     // dernière saison où l'espèce de saison a été mise (ex. 'noel-2026')
+      avantSaison: '',   // espèce gratuite à remettre à la fin de la saison
       sessions: [],   // { t: 'AAAA-MM-JJ', min, ok, sp } : jamais d'heure
       run: null,      // séance en cours { start, dur, sp, hiddenAt, seen, warn } (horodatage local, effacé à la fin)
       price: randomPrice(rnd),
@@ -67,6 +70,8 @@
     if (o.dur != null) s.dur = clampDur(o.dur);
     if (o.mode === 'souple') s.mode = 'souple';
     if (SPECIES.some(k => k.id === o.sp)) s.sp = o.sp;
+    if (typeof o.saisonVue === 'string') s.saisonVue = o.saisonVue;
+    if (SPECIES.some(k => k.id === o.avantSaison && !k.saison)) s.avantSaison = o.avantSaison;
     if (Array.isArray(o.sessions)) s.sessions = o.sessions.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.t) && Number.isFinite(x.min) && x.min >= 0 && x.min <= DUR_MAX)
       .map(x => ({ t: x.t, min: x.min, ok: !!x.ok, sp: SPECIES.some(k => k.id === x.sp) ? x.sp : 'pepin' })).slice(-SESS_MAX);
     const r = o.run;
@@ -333,6 +338,43 @@
     return px;
   }
 
+  /* ---------- Skins de saison (module commun saison.js) ---------- */
+  const saisonOuverte = (k, now) => !k.saison || !!(XS && XS.ouverte(k.saison, now));
+
+  /** Skins proposés à cette date : les skins de saison n'apparaissent que pendant leur saison. */
+  function skinsVisibles(now) { return SPECIES.filter(k => saisonOuverte(k, now)); }
+
+  /**
+   * Début de saison : le skin de saison est mis une fois par an (on garde le skin d'avant).
+   * Fin de saison : retour automatique au skin d'avant (gratuit), sinon au skin de base.
+   * Renvoie 'debut', 'fin' ou ''.
+   */
+  function appliquerSaison(s, now) {
+    const cur = SPECIES.find(k => k.id === s.sp);
+    if (cur && cur.saison && !saisonOuverte(cur, now)) {
+      const av = SPECIES.find(k => k.id === s.avantSaison && k.libre && !k.saison);
+      s.sp = av ? av.id : 'pepin'; s.avantSaison = '';
+      return 'fin';
+    }
+    const z = XS && XS.active(now);
+    const sk = z && SPECIES.find(k => k.saison === z);
+    if (sk && s.saisonVue !== XS.cle(z, now)) {
+      s.saisonVue = XS.cle(z, now);
+      if (s.sp !== sk.id) { s.avantSaison = s.sp; s.sp = sk.id; return 'debut'; }
+    }
+    return '';
+  }
+
+  /** Choix d'un skin par la personne (gratuit seulement) : renvoie false si refusé. */
+  function choisirSkin(s, id, now) {
+    const k = SPECIES.find(x => x.id === id);
+    if (!k || !k.libre || !saisonOuverte(k, now)) return false;
+    if (k.saison) { if (!SPECIES.some(x => x.id === s.sp && x.saison)) s.avantSaison = s.sp; }
+    else s.avantSaison = '';
+    s.sp = id;
+    return true;
+  }
+
   /** Raccourci d'icône (appui long, manifeste « shortcuts ») : lit ?action=… et dit quoi faire.
    *  « lancer » démarre une séance de la durée choisie en dernier, sauf si une séance tourne déjà. */
   function shortcutAction(search, s) {
@@ -344,7 +386,7 @@
   }
 
   return {
-    APP, VERSION, STORE_KEY, LOG_MAX, SESS_MAX, DURATIONS, DUR_MIN, DUR_MAX, DUR_DEFAULT, GRACE, PRICES, SPECIES,
+    APP, VERSION, STORE_KEY, LOG_MAX, SESS_MAX, DURATIONS, DUR_MIN, DUR_MAX, DUR_DEFAULT, GRACE, PRICES, SPECIES, skinsVisibles, appliquerSaison, choisirSkin,
     dayKey, addDays, clampDur, freshState, loadState, start, progress, remainingSec, stage, finish, giveUp, hide, show, resume, tick,
     minutesOn, streak, week, totals, garden, logEvent, feedbackExport, feedbackSummary, sprite, shortcutAction
   };
