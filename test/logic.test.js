@@ -6,6 +6,8 @@ const T0 = new Date(2027, 0, 5, 10).getTime();
 const MIN = 60000;
 const fixed = () => 0.5;
 const fresh = () => { const s = BF.freshState(fixed); s.dur = 25; return s; };
+/** Fait vivre la page visible de `from` à `to` (battement toutes les 2 s), renvoie le dernier résultat non vide. */
+const live = (s, from, to) => { let r = ''; for (let t = from; t <= to && s.run; t += 2000) r = BF.tick(s, t) || r; return r || BF.tick(s, to); };
 
 test('durée bornée', () => {
   assert.equal(BF.clampDur(0), BF.DUR_MIN);
@@ -47,10 +49,10 @@ test('fin pendant une courte sortie = réussite', () => {
 });
 
 test('app tuée puis rouverte (pas de hide) = fanée', () => {
-  const s = fresh(); BF.start(s, T0); BF.tick(s, T0 + 2 * MIN);
+  const s = fresh(); BF.start(s, T0); live(s, T0, T0 + 2 * MIN);
   const s2 = BF.loadState(JSON.stringify(s), fixed);
   assert.equal(BF.resume(s2, T0 + 10 * MIN), 'fane');
-  const s3 = fresh(); BF.start(s3, T0); BF.tick(s3, T0 + MIN);
+  const s3 = fresh(); BF.start(s3, T0); live(s3, T0, T0 + MIN);
   assert.equal(BF.resume(s3, T0 + MIN + 5000), 'retour', 'rechargement rapide toléré');
   assert.equal(s2.sessions[0].min, 2);
 });
@@ -62,7 +64,7 @@ test('abandon = fanée', () => {
 
 test('semaine, totaux, jardin', () => {
   const s = fresh();
-  BF.start(s, T0); BF.tick(s, T0 + 25 * MIN);
+  live(BF.start(s, T0), T0, T0 + 25 * MIN);
   BF.start(s, T0 + 30 * MIN); BF.giveUp(s, T0 + 40 * MIN);
   const w = BF.week(s, new Date(T0));
   assert.equal(w.length, 7); assert.equal(w[6].min, 35); assert.equal(w[6].ok, 1);
@@ -72,7 +74,7 @@ test('semaine, totaux, jardin', () => {
 
 test('série sur plusieurs jours', () => {
   const s = fresh();
-  for (const d of [3, 4, 5]) { const t = new Date(2027, 0, d, 10).getTime(); BF.start(s, t); BF.tick(s, t + 25 * MIN); }
+  for (const d of [3, 4, 5]) { const t = new Date(2027, 0, d, 10).getTime(); BF.start(s, t); live(s, t, t + 25 * MIN); }
   assert.equal(BF.streak(s, new Date(2027, 0, 5, 20)), 3);
   assert.equal(BF.streak(s, new Date(2027, 0, 6, 9)), 3, 'aujourd’hui pas encore joué');
   assert.equal(BF.streak(s, new Date(2027, 0, 7, 9)), 0);
@@ -83,7 +85,7 @@ test('chargement robuste et export sans heure', () => {
   const s = BF.loadState({ dur: 45, mode: 'souple', sp: 'inconnu', sessions: [{ t: 'x' }, { t: '2027-01-01', min: 10, ok: 1 }], price: 'gratuit' }, fixed);
   assert.equal(s.dur, 45); assert.equal(s.mode, 'souple'); assert.equal(s.sp, 'pepin'); assert.equal(s.sessions.length, 1);
   assert.ok(BF.PRICES.includes(s.price));
-  BF.start(s, T0); BF.tick(s, T0 + 45 * MIN);
+  BF.start(s, T0); live(s, T0, T0 + 45 * MIN);
   const ex = BF.feedbackExport(s, 'web', new Date(T0), fixed);
   assert.equal(ex.schema, 'xlndr-feedback/v1');
   assert.equal(ex.resume.bestioles_adultes, 2);
@@ -92,7 +94,7 @@ test('chargement robuste et export sans heure', () => {
 });
 
 test('Labo coupé : aucun événement', () => {
-  const s = fresh(); s.labo = false; BF.start(s, T0); BF.tick(s, T0 + 25 * MIN);
+  const s = fresh(); s.labo = false; BF.start(s, T0); live(s, T0, T0 + 25 * MIN);
   assert.equal(s.log.length, 0);
 });
 
@@ -102,4 +104,24 @@ test('sprite dans la grille 24×24, pour tous les stades', () => {
     assert.ok(px.length > 30);
     for (const p of px) assert.ok(p.x >= 0 && p.x < 24 && p.y >= 0 && p.y < 24);
   }
+});
+
+test('page gelée sans changement de visibilité = absence', () => {
+  const s = fresh(); s.dur = 10; BF.start(s, T0); BF.tick(s, T0 + 1000);
+  assert.equal(BF.tick(s, T0 + 601000), 'fane');
+});
+
+test('horloge reculée : la séance n’est pas rallongée, une absence à rebours fane', () => {
+  const s = fresh(); s.dur = 10; BF.start(s, T0); live(s, T0, T0 + 60000);
+  const back = T0 + 60000 - 3600000;
+  assert.equal(BF.tick(s, back + 500), '');
+  assert.ok(BF.remainingSec(s.run, back + 500) <= 9 * 60);
+  BF.hide(s, back + 1000); assert.equal(BF.show(s, back + 1000 - 3600000), 'fane');
+});
+
+test('reprise sans compter de sortie, journal relu filtré', () => {
+  const s = fresh(); BF.start(s, T0); BF.tick(s, T0 + 1000);
+  assert.equal(BF.resume(s, T0 + 4000), 'retour'); assert.equal(s.run.warn, 0);
+  const l = BF.loadState({ log: [{ t: '2027-01-01', type: 'x', at: '2027-01-01T10:00' }, { t: '2027-01-01', type: 'y', ts: 1797264394000 }, { t: '2027-01-01', type: 'ok', valeur: 4 }] }, fixed).log;
+  assert.deepEqual(l.map(e => e.type), ['ok']);
 });

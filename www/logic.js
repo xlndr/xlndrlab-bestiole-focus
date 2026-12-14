@@ -75,11 +75,22 @@
         hiddenAt: Number.isFinite(r.hiddenAt) ? r.hiddenAt : null, seen: Number.isFinite(r.seen) ? r.seen : r.start, warn: Number(r.warn) || 0 };
     }
     if (PRICES.includes(o.price)) s.price = o.price;
-    if (Array.isArray(o.log)) s.log = o.log.filter(e => e && typeof e.type === 'string').slice(-LOG_MAX);
+    if (Array.isArray(o.log)) s.log = o.log.filter(safeEvent).slice(-LOG_MAX);
     if (typeof o.rated === 'string') s.rated = o.rated;
     if (o.door === 'oui' || o.door === 'non') s.door = o.door;
     if (o.labo === false) s.labo = false;
     return s;
+  }
+
+  /** Un événement du Labo n'a que des valeurs courtes, sans heure ni horodatage. */
+  function safeEvent(e) {
+    if (!e || typeof e !== 'object' || typeof e.type !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.t)) return false;
+    return Object.keys(e).every(k => {
+      const v = e[k];
+      if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) < 1e6;
+      if (typeof v === 'string') return v.length <= 40 && (k === 't' || !/\d{2}:\d{2}|T\d\d/.test(v));
+      return typeof v === 'boolean';
+    });
   }
 
   const graceMs = s => GRACE[s.mode] * 1000;
@@ -140,19 +151,21 @@
    * L'app revient au premier plan (ou se rouvre). Renvoie 'ok' (finie pendant une courte absence),
    * 'fane' (absence trop longue), 'retour' (absence tolérée) ou '' (rien à signaler).
    */
-  function show(s, now) {
+  function show(s, now, reprise) {
     const r = s.run; if (!r) return '';
     now = now == null ? Date.now() : +now;
     const away = r.hiddenAt;
     r.hiddenAt = null;
     r.seen = now;
     if (away == null) return '';
+    // horloge reculée pendant l'absence : impossible de mesurer, on fane par prudence
+    if (now < away) { finish(s, false, away); return 'fane'; }
     const end = endOf(r);
     if (end <= away) { finish(s, true, now); return 'ok'; }
     const gap = Math.min(now, end) - away;
     if (gap > graceMs(s)) { finish(s, false, away); return 'fane'; }
     if (now >= end) { finish(s, true, now); return 'ok'; }
-    r.warn++;
+    if (!reprise) r.warn++;
     return 'retour';
   }
 
@@ -160,7 +173,7 @@
   function resume(s, now) {
     const r = s.run; if (!r) return '';
     if (r.hiddenAt == null) r.hiddenAt = r.seen;
-    return show(s, now);
+    return show(s, now, true);
   }
 
   /** Battement de cœur quand l'app est visible : renvoie 'ok' si la séance est terminée. */
@@ -168,6 +181,10 @@
     const r = s.run; if (!r) return '';
     now = now == null ? Date.now() : +now;
     if (r.hiddenAt != null) return '';
+    // horloge reculée : on décale le début pour ne pas rallonger la séance
+    if (now < r.seen) { r.start += now - r.seen; r.seen = now; }
+    // page gelée sans changement de visibilité (veille, système) : c'est une absence
+    if (now - r.seen > graceMs(s) + 2000) { r.hiddenAt = r.seen; return show(s, now); }
     r.seen = now;
     if (now >= endOf(r)) { finish(s, true, now); return 'ok'; }
     return '';

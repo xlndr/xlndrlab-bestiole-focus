@@ -104,7 +104,6 @@
       $('say').textContent = pick(SAY.ok);
       toast('Bestiole adulte ! Elle rejoint ton jardin 🌸');
       if (navigator.vibrate) navigator.vibrate([60, 60, 120]);
-      notify('Bestiole focus', 'Séance terminée : ta bestiole est adulte !');
       maybeRate();
     } else if (res === 'fane') {
       last = { st: 2, fane: true };
@@ -114,15 +113,23 @@
     wakeOff(); closeDim(); render();
   }
 
+  // Un autre onglet a changé l'état : on le reprend tel quel.
+  window.addEventListener('storage', e => {
+    if (e.key !== BF.STORE_KEY) return;
+    s = BF.loadState(e.newValue); last = null; lastStage = -1; syncSettings(); render();
+  });
+  function reload() { try { s = BF.loadState(localStorage.getItem(BF.STORE_KEY)); } catch (e) { /* on garde l'état en mémoire */ } }
+
   function heartbeat() {
-    const res = BF.tick(s); save();
+    const res = (s.run.hiddenAt != null ? BF.show(s) : BF.tick(s)); save();
     if (res === 'ok' || res === 'fane') ended(res);
     else if (res === 'retour') { $('say').textContent = pick(SAY.retour); render(); }
     else render();
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (!s.run) return;
+    if (!document.hidden) reload();
+    if (!s.run) { render(); return; }
     if (document.hidden) { BF.hide(s); save(); }
     else {
       const res = BF.show(s); save();
@@ -140,7 +147,7 @@
 
   // Écran tamisé
   $('dimGo').onclick = () => { $('dim').hidden = false; $('dim').focus(); log('ecran_tamise', {}); };
-  function closeDim() { $('dim').hidden = true; }
+  function closeDim() { if ($('dim').hidden) return; $('dim').hidden = true; (s.run ? $('dimGo') : $('go')).focus(); }
   $('dim').onclick = closeDim;
   $('dim').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); closeDim(); } };
 
@@ -149,16 +156,6 @@
     $('say').textContent = pick(r ? SAY[BF.stage(BF.progress(r))] : last ? SAY[last.fane ? 'fane' : 'ok'] : SAY.idle);
   };
   $('pet').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pet').onclick(); } };
-
-  async function notify(title, body) {
-    if (!document.hidden) return;
-    try {
-      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
-        const reg = await navigator.serviceWorker.ready;
-        await reg.showNotification(title, { body, icon: 'icon-192.png', tag: 'bf-fin' });
-      }
-    } catch (e) { /* ignoré */ }
-  }
 
   // Onglets
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -262,7 +259,7 @@
   // Note fun : proposée au plus une fois par jour, après une réussite, jamais bloquante.
   function maybeRate() {
     if (s.rated === BF.dayKey() || s.labo === false) return;
-    setTimeout(() => openRate(), 1600);
+    setTimeout(() => { if (!s.run) openRate(); }, 1600);
   }
   function openRate() {
     $('stars').innerHTML = '';
@@ -317,7 +314,7 @@
   $('mode').onchange = () => { s.mode = $('mode').value === 'souple' ? 'souple' : 'strict'; save(); render(); log('reglage', { mode: s.mode }); };
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
-    if (!s.labo) s.log = [];
+    if (!s.labo) { s.log = []; s.door = ''; s.rated = ''; }
     save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
 
@@ -325,11 +322,11 @@
   $('ver').textContent = 'v' + BF.VERSION;
 
   // Reprise d'une séance après fermeture ou rechargement
+  $('say').textContent = pick(SAY.idle);
   if (s.run) {
     const res = BF.resume(s); save();
     if (res === 'ok' || res === 'fane') ended(res); else wakeOn();
   }
-  $('say').textContent = pick(SAY.idle);
   syncSettings(); render();
   if (!s.log.some(e => e.type === 'ouverture' && e.t === BF.dayKey())) log('ouverture', {});
 
