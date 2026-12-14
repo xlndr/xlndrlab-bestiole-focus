@@ -77,19 +77,21 @@
   }
 
   /* ---------- Ambiance sur la page (navigateur seulement) ---------- */
-  const AMB = { id: null, raf: 0, timer: 0, themeAvant: null };
+  const AMB = { id: null, timer: 0, themeAvant: null, vars: [], fondAvant: null };
 
-  function styleSaison(id, opts) {
-    let el = document.getElementById('xs-style');
-    if (!el) { el = document.createElement('style'); el.id = 'xs-style'; document.head.appendChild(el); }
-    const vars = Object.entries(opts.vars || {}).map(([k, v]) => k + ':' + v).join(';');
-    el.textContent =
-      'html.xs-' + id + '{' + vars + '}' +
-      (opts.fond ? 'html.xs-' + id + ' body{background:' + opts.fond + '}' : '') +
-      '#xs-guirlande{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);height:12px;z-index:60;pointer-events:none;' +
-      'background-repeat:repeat-x;background-size:48px 12px;image-rendering:pixelated}' +
-      '#xs-neige{position:fixed;inset:0;width:100%;height:100%;z-index:59;pointer-events:none;image-rendering:pixelated}' +
-      (opts.css || '');
+  // Styles posés par JavaScript (élément par élément) : compatible avec une CSP « style-src 'self' ».
+  const GUIRLANDE_CSS = { position: 'fixed', left: '0', right: '0', top: 'env(safe-area-inset-top, 0px)', height: '12px', zIndex: '60',
+    pointerEvents: 'none', backgroundRepeat: 'repeat-x', backgroundSize: '48px 12px', imageRendering: 'pixelated' };
+  const NEIGE_CSS = { position: 'fixed', left: '0', top: '0', width: '100%', height: '100%', zIndex: '59', pointerEvents: 'none', imageRendering: 'pixelated' };
+
+  function poserVars(opts) {
+    const html = document.documentElement, body = document.body;
+    for (const k of AMB.vars || []) html.style.removeProperty(k);
+    if (AMB.fondAvant != null) { body.style.background = AMB.fondAvant; AMB.fondAvant = null; }
+    AMB.vars = [];
+    if (!opts) return;
+    for (const [k, v] of Object.entries(opts.vars || {})) { html.style.setProperty(k, v); AMB.vars.push(k); }
+    if (opts.fond) { AMB.fondAvant = body.style.background || ''; body.style.background = opts.fond; }
   }
 
   function guirlande(phase) {
@@ -105,7 +107,8 @@
     return c.toDataURL();
   }
 
-  function demarrerNeige(cv) {
+  function demarrerNeige(cv, couleur) {
+    const coul = couleur ? [couleur, couleur] : ['rgba(255,255,255,.85)', 'rgba(255,255,255,.6)'];
     const reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx = cv.getContext('2d');
     let flocons = [];
@@ -116,7 +119,7 @@
     };
     const dessiner = () => {
       ctx.clearRect(0, 0, cv.width, cv.height);
-      for (const f of flocons) { ctx.fillStyle = f.g === 2 ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.6)'; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.g, f.g); }
+      for (const f of flocons) { ctx.fillStyle = f.g === 2 ? coul[0] : coul[1]; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.g, f.g); }
     };
     taille(); dessiner();
     AMB.resize = () => { taille(); dessiner(); };
@@ -140,7 +143,7 @@
 
   /**
    * Allume (id = 'noel') ou éteint (id = null) l'ambiance de saison.
-   * opts : { vars: { '--bg': '#…' }, fond: 'css background du body', theme: '#couleur barre système', neige: true, css: '' }
+   * opts : { vars: { '--bg': '#…' }, fond: 'css background du body', theme: '#couleur barre système', neige: true, couleurNeige: '#…' }
    */
   function ambiance(id, opts) {
     opts = opts || {};
@@ -149,15 +152,17 @@
     clearTimeout(AMB.timer);
     ['xs-guirlande', 'xs-neige'].forEach(n => { const e = document.getElementById(n); if (e) e.remove(); });
     const meta = document.querySelector('meta[name=theme-color]');
+    poserVars(null);
     if (!id || !SAISONS[id]) {
       if (meta && AMB.themeAvant) meta.content = AMB.themeAvant;
       AMB.id = null; return null;
     }
     AMB.id = id;
-    styleSaison(id, opts);
+    poserVars(opts);
     html.classList.add('xs-' + id);
     if (meta && opts.theme) { if (AMB.themeAvant == null) AMB.themeAvant = meta.content; meta.content = opts.theme; }
     const g = document.createElement('div'); g.id = 'xs-guirlande'; g.setAttribute('aria-hidden', 'true');
+    Object.assign(g.style, GUIRLANDE_CSS);
     const imgs = [guirlande(0), guirlande(1)]; let ph = 0;
     g.style.backgroundImage = 'url(' + imgs[0] + ')';
     document.body.appendChild(g);
@@ -165,7 +170,8 @@
     if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) setTimeout(clignote, 800);
     if (opts.neige !== false) {
       const cv = document.createElement('canvas'); cv.id = 'xs-neige'; cv.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(cv); demarrerNeige(cv);
+      Object.assign(cv.style, NEIGE_CSS);
+      document.body.appendChild(cv); demarrerNeige(cv, opts.couleurNeige);
     }
     return id;
   }
