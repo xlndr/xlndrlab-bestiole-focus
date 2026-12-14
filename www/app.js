@@ -95,7 +95,7 @@
     BF.start(s); save(); last = null; lastStage = -1;
     log('focus_debut', { duree: s.dur, mode: s.mode });
     wakeOn(); render();
-    if (navigator.vibrate) navigator.vibrate(30);
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(30);
   };
 
   function ended(res) {
@@ -323,11 +323,22 @@
 
   // Reprise d'une séance après fermeture ou rechargement
   $('say').textContent = pick(SAY.idle);
+  let justEnded = false; // séance terminée pendant l'absence : on montre d'abord son résultat
   if (s.run) {
     const res = BF.resume(s); save();
-    if (res === 'ok' || res === 'fane') ended(res); else wakeOn();
+    if (res === 'ok' || res === 'fane') { ended(res); justEnded = true; } else wakeOn();
   }
   syncSettings(); render();
+
+  // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
+  const sc = BF.shortcutAction(location.search, s);
+  if (sc) {
+    history.replaceState(null, '', location.pathname); // un rechargement ne relance pas de séance
+    log('raccourci', { action: sc.type });
+    if (sc.type === 'lancer' && !justEnded) { $('go').onclick(); toast('Séance de ' + sc.dur + ' min lancée depuis le raccourci'); }
+    else if (sc.type === 'deja') toast('Une séance est déjà en cours');
+    else if (sc.type === 'jardin') { const b = document.querySelector('nav [data-tab=garden]'); if (b) b.click(); }
+  }
   if (!s.log.some(e => e.type === 'ouverture' && e.t === BF.dayKey())) log('ouverture', {});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

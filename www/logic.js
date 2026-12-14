@@ -7,7 +7,7 @@
   'use strict';
 
   const APP = 'bestiole-focus';
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.2';
   const STORE_KEY = 'bf_v1';
   const LOG_MAX = 200, SESS_MAX = 1000;
   const DURATIONS = [10, 25, 45, 60]; // minutes proposées
@@ -333,9 +333,19 @@
     return px;
   }
 
+  /** Raccourci d'icône (appui long, manifeste « shortcuts ») : lit ?action=… et dit quoi faire.
+   *  « lancer » démarre une séance de la durée choisie en dernier, sauf si une séance tourne déjà. */
+  function shortcutAction(search, s) {
+    let a = '';
+    try { a = new URLSearchParams(search || '').get('action') || ''; } catch (e) { return null; }
+    if (a === 'lancer') return s && s.run ? { type: 'deja' } : { type: 'lancer', dur: clampDur(s && s.dur) };
+    if (a === 'jardin') return { type: 'jardin' };
+    return null;
+  }
+
   return {
     APP, VERSION, STORE_KEY, LOG_MAX, SESS_MAX, DURATIONS, DUR_MIN, DUR_MAX, DUR_DEFAULT, GRACE, PRICES, SPECIES,
     dayKey, addDays, clampDur, freshState, loadState, start, progress, remainingSec, stage, finish, giveUp, hide, show, resume, tick,
-    minutesOn, streak, week, totals, garden, logEvent, feedbackExport, feedbackSummary, sprite
+    minutesOn, streak, week, totals, garden, logEvent, feedbackExport, feedbackSummary, sprite, shortcutAction
   };
 });

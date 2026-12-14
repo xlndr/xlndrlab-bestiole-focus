@@ -43,7 +43,13 @@ const D = process.env.SHOT_DIR || '/tmp';
   await p.click('nav >> text=FOCUS');
   await p.context().setOffline(true); await p.reload(); await p.clock.runFor(500);
   if (!(await p.textContent('#go')).includes('PLANTER')) throw new Error('hors ligne');
+  // raccourci d'icône « Lancer une séance » (hors ligne aussi) : séance lancée, adresse nettoyée, pas de double départ
+  await p.goto('http://localhost:8080/?action=lancer'); await p.clock.runFor(500);
+  if (await p.isHidden('#busy')) throw new Error('raccourci : séance non lancée');
+  if (new URL(p.url()).search) throw new Error('adresse du raccourci non nettoyée');
+  await p.goto('http://localhost:8080/?action=lancer'); await p.clock.runFor(500);
+  if (!(await p.textContent('#toast')).includes('déjà')) throw new Error('raccourci : double départ');
   await b.close();
   if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-  console.log('Parcours OK (séance réussie, abandon, sortie trop longue, jardin, offre, porte mystère, hors ligne)');
+  console.log('Parcours OK (séance réussie, abandon, sortie trop longue, jardin, offre, porte mystère, hors ligne, raccourci)');
 })().catch(e => { console.error(e); process.exit(1); });
