@@ -15,12 +15,30 @@
     fane: '#a8a08a', fane2: '#6f6a5a', larme: '#79b8ff', coeur: '#ff8a3d' };
   const spOf = id => BF.SPECIES.find(k => k.id === id) || BF.SPECIES[0];
 
+  // Skin de saison : ambiance (guirlande, neige, couleurs) liée à l'espèce choisie.
+  const SAISON_OPTS = { vars: { '--bg': '#10232a', '--pink': '#e8394a', '--bg2': '#1d3d33' },
+    fond: 'radial-gradient(circle at 50% 25%,#2d5a45 0,#10232a 65%) fixed', theme: '#10232a' };
+  function appliquerAmbiance() {
+    const k = spOf(s.sp);
+    if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
+  }
+  function saison() {
+    const r = BF.appliquerSaison(s);
+    if (r) { save(); log('skin_saison', { skin: s.sp, auto: r }); }
+    appliquerAmbiance();
+    return r;
+  }
+
   function paint(cv, st, frame, fane, sp) {
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, 24, 24);
     for (const p of BF.sprite(st, frame, fane)) {
-      ctx.fillStyle = COLORS[p.c] || sp[p.c] || '#f0f';
+      ctx.fillStyle = sp[p.c] || COLORS[p.c] || '#f0f';
       ctx.fillRect(p.x, p.y, 1, 1);
+    }
+    if (sp.bonnet && !fane && st >= 2 && window.XS) { // skin de Noël : bonnet posé sur la tête
+      const tete = BF.sprite(st, frame, fane).filter(p => p.c === 'corps' || p.c === 'ombre').reduce((m, p) => Math.min(m, p.y), 24);
+      XS.dessinerBonnet(ctx, 6, tete - 5, COLORS.contour);
     }
   }
 
@@ -116,7 +134,7 @@
   // Un autre onglet a changé l'état : on le reprend tel quel.
   window.addEventListener('storage', e => {
     if (e.key !== BF.STORE_KEY) return;
-    s = BF.loadState(e.newValue); last = null; lastStage = -1; syncSettings(); render();
+    s = BF.loadState(e.newValue); last = null; lastStage = -1; appliquerAmbiance(); syncSettings(); render();
   });
   function reload() { try { s = BF.loadState(localStorage.getItem(BF.STORE_KEY)); } catch (e) { /* on garde l'état en mémoire */ } }
 
@@ -197,7 +215,7 @@
     }
     $('gardenTxt').textContent = g.length ? 'Les plus récentes d’abord.' : 'Ton jardin est vide : lance une première séance !';
     $('skins').innerHTML = '';
-    for (const k of BF.SPECIES) {
+    for (const k of BF.skinsVisibles()) {
       const d = document.createElement('button');
       d.className = 'skin' + (s.sp === k.id ? ' on' : '');
       d.setAttribute('aria-label', k.nom + (k.libre ? '' : ' (verrouillée)'));
@@ -206,7 +224,7 @@
       d.append(cv, document.createTextNode(k.nom));
       if (!k.libre) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
       d.onclick = () => {
-        if (k.libre) { s.sp = k.id; save(); renderGarden(); render(); }
+        if (BF.choisirSkin(s, k.id)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderGarden(); render(); }
         else openPaywall('espece-' + k.id);
       };
       $('skins').appendChild(d);
@@ -328,7 +346,7 @@
     const res = BF.resume(s); save();
     if (res === 'ok' || res === 'fane') { ended(res); justEnded = true; } else wakeOn();
   }
-  syncSettings(); render();
+  saison(); syncSettings(); render();
 
   // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
   const sc = BF.shortcutAction(location.search, s);
