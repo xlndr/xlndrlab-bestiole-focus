@@ -1,6 +1,6 @@
 /* Bestiole focus : cache hors ligne. Changer VERSION à chaque mise en ligne (la CI vérifie le tag). */
-const VERSION='bf-0.1.0';
-const FILES=['./','index.html','app.js','logic.js','legal.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/fonts.css','fonts/OFL-pixelify-sans.txt','fonts/OFL-press-start-2p.txt',
+const VERSION='bf-0.1.1';
+const FILES=['./','index.html','app.js','logic.js','saison.js','legal.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/fonts.css','fonts/OFL-pixelify-sans.txt','fonts/OFL-press-start-2p.txt',
  'fonts/pixelify-sans-latin-400-normal.woff2','fonts/pixelify-sans-latin-ext-400-normal.woff2',
  'fonts/press-start-2p-latin-400-normal.woff2','fonts/press-start-2p-latin-ext-400-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
