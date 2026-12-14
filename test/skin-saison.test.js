@@ -36,3 +36,12 @@ test('saison : mise une fois par an, puis retour automatique au skin gratuit', (
   assert.equal(L.appliquerSaison(relu, D(2027, 12, 1)), 'debut');
   assert.equal(relu[FIELD], 'noel');
 });
+
+test('compte xlndr lab premium : skin payant débloqué, retour après la saison gardé', () => {
+  const s = L.defaults ? L.defaults() : {};
+  const payant = (L.SKINS || L.SPECIES).find(k => !k.libre);
+  const oui = () => true;
+  assert.equal(L.choisirSkin(s, payant.id, D(2026, 12, 3)), false, 'sans premium : refusé');
+  assert.equal(L.choisirSkin(s, payant.id, D(2026, 12, 3), oui), true, 'avec premium : accepté');
+  assert.equal(L.choisirSkin(s, payant.id, D(2026, 12, 3), () => false), false, 'premium qui ne couvre pas ce skin : refusé');
+});

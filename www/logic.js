@@ -7,7 +7,7 @@
   'use strict';
 
   const APP = 'bestiole-focus';
-  const VERSION = '0.1.4';
+  const VERSION = '0.1.5';
   const STORE_KEY = 'bf_v1';
   const LOG_MAX = 200, SESS_MAX = 1000;
   const DURATIONS = [10, 25, 45, 60]; // minutes proposées
@@ -349,10 +349,11 @@
    * Fin de saison : retour automatique au skin d'avant (gratuit), sinon au skin de base.
    * Renvoie 'debut', 'fin' ou ''.
    */
-  function appliquerSaison(s, now) {
+  // premium (facultatif) : fonction k => bool, vraie si le compte xlndr lab débloque ce skin (règle I-044).
+  function appliquerSaison(s, now, premium) {
     const cur = SPECIES.find(k => k.id === s.sp);
     if (cur && cur.saison && !saisonOuverte(cur, now)) {
-      const av = SPECIES.find(k => k.id === s.avantSaison && k.libre && !k.saison);
+      const av = SPECIES.find(k => k.id === s.avantSaison && (k.libre || (premium && premium(k))) && !k.saison);
       s.sp = av ? av.id : 'pepin'; s.avantSaison = '';
       return 'fin';
     }
@@ -366,9 +367,9 @@
   }
 
   /** Choix d'un skin par la personne (gratuit seulement) : renvoie false si refusé. */
-  function choisirSkin(s, id, now) {
+  function choisirSkin(s, id, now, premium) {
     const k = SPECIES.find(x => x.id === id);
-    if (!k || !k.libre || !saisonOuverte(k, now)) return false;
+    if (!k || !(k.libre || (premium && premium(k))) || !saisonOuverte(k, now)) return false;
     if (k.saison) { if (!SPECIES.some(x => x.id === s.sp && x.saison)) s.avantSaison = s.sp; }
     else s.avantSaison = '';
     s.sp = id;
