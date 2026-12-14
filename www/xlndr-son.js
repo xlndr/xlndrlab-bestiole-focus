@@ -1,8 +1,9 @@
-/* xlndr-son.js · module son commun xlndr lab (v1.0.0)
+/* xlndr-son.js · module son commun xlndr lab (v1.0.1)
  * Musique de fond chiptune douce, jouée en direct par WebAudio (aucun fichier, hors ligne),
  * et bouton « couper le son » mémorisé sur l'appareil (localStorage « xlndr-son-muet »).
  * Branchement sans code :
  *   <script src="xlndr-son.js" data-piste="cocon" data-apres="#streak" defer></script>
+ *   data-avant="<sélecteur>" data-classe="<classes>" : bouton juste avant cet élément, avec les classes de l'app.
  *   data-apres : sélecteur d'un élément à côté duquel poser le bouton ; sans lui, bouton flottant
  *   (data-coin="haut-droite" par défaut). data-bouton : sélecteur d'un bouton existant à réutiliser.
  * Usage :  XlndrSon.init({ piste: 'cocon' });            // musique au premier appui
@@ -180,7 +181,7 @@
   }
 
   var XlndrSon = {
-    version: '1.0.0',
+    version: '1.0.1',
     pistes: Object.keys(PISTES).map(function (k) { return { id: k, nom: PISTES[k].nom }; }),
     // Démarre la musique au premier appui de l'utilisateur·ice (règle des navigateurs), sauf si le son est coupé.
     init: function (o) {
@@ -257,13 +258,16 @@
     var brancher = function () {
       var d = sc.dataset;
       XlndrSon.init({ piste: d.piste || 'cocon', volume: d.volume ? +d.volume : null, musique: d.musique !== 'non' });
-      var cible = d.apres && document.querySelector(d.apres);
+      var cible = d.apres && document.querySelector(d.apres), avant = d.avant && document.querySelector(d.avant);
       if (d.bouton && document.querySelector(d.bouton)) XlndrSon.bouton(document.querySelector(d.bouton));
-      else if (cible) {
+      else if (avant) { // bouton posé juste avant un élément, avec les classes de l'app (data-classe)
+        var bt = document.createElement('button'); bt.className = 'xlndr-son-btn ' + (d.classe || '');
+        avant.parentNode.insertBefore(bt, avant); XlndrSon.bouton(bt);
+      } else if (cible) {
         var b = document.createElement('button'), box = document.createElement('span');
         b.className = 'xlndr-son-btn';
         b.style.cssText = 'width:36px;height:36px;padding:0;display:inline-grid;place-items:center;border:2px solid #000;' +
-          'background:#0007;color:' + (d.couleur || '#ffcd75') + ';cursor:pointer;flex:none';
+          'background:' + (d.fond || '#0007') + ';color:' + (d.couleur || '#ffcd75') + ';cursor:pointer;flex:none';
         box.style.cssText = 'display:inline-flex;align-items:center;gap:8px';
         cible.parentNode.insertBefore(box, cible); box.appendChild(cible); box.appendChild(b);
         XlndrSon.bouton(b);
