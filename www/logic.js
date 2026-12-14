@@ -7,7 +7,7 @@
   'use strict';
 
   const APP = 'bestiole-focus';
-  const VERSION = '0.1.1';
+  const VERSION = '0.1.2';
   const STORE_KEY = 'bf_v1';
   const LOG_MAX = 200, SESS_MAX = 1000;
   const DURATIONS = [10, 25, 45, 60]; // minutes proposées
