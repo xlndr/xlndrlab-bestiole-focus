@@ -1,6 +1,8 @@
 /* Bestiole focus : interface. Toute la logique testable est dans logic.js (window.BF). */
 (function () {
   'use strict';
+  // Compte xlndr lab : premium donné par l'admin. Règle I-044 : un skin sorti après la version figée n'est pas inclus.
+  const PREM = k => !!(window.XlndrCompte && XlndrCompte.aAcces((k && k.depuis) || '0.1.0'));
   const BF = window.BF;
   const $ = id => document.getElementById(id);
   const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -23,7 +25,7 @@
     if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
   }
   function saison() {
-    const r = BF.appliquerSaison(s);
+    const r = BF.appliquerSaison(s, undefined, PREM);
     if (r) { save(); log('skin_saison', { skin: s.sp, auto: r }); }
     appliquerAmbiance();
     return r;
@@ -218,13 +220,14 @@
     for (const k of BF.skinsVisibles()) {
       const d = document.createElement('button');
       d.className = 'skin' + (s.sp === k.id ? ' on' : '');
-      d.setAttribute('aria-label', k.nom + (k.libre ? '' : ' (verrouillée)'));
+      const ouvert = k.libre || PREM(k);
+      d.setAttribute('aria-label', k.nom + (ouvert ? '' : ' (verrouillée)'));
       const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
       paint(cv, 3, 0, false, k);
       d.append(cv, document.createTextNode(k.nom));
-      if (!k.libre) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
+      if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
       d.onclick = () => {
-        if (BF.choisirSkin(s, k.id)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderGarden(); render(); }
+        if (BF.choisirSkin(s, k.id, undefined, PREM)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderGarden(); render(); }
         else openPaywall('espece-' + k.id);
       };
       $('skins').appendChild(d);
@@ -234,6 +237,7 @@
   // Offre « à vie » en mode mesure : rien n'est vendu.
   let payFrom = '';
   function openPaywall(from) {
+    if (PREM({})) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
     payFrom = from;
     $('price').textContent = s.price;
     log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
@@ -338,6 +342,16 @@
 
   if (IS_ANDROID_APP) $('kofi').hidden = true; // règle paiements Google Play
   $('ver').textContent = 'v' + BF.VERSION;
+  // Compte xlndr lab (facultatif)
+  function updCompte() {
+    const e = window.XlndrCompte ? XlndrCompte.etat() : null;
+    $('compteTxt').textContent = !e ? 'Compte indisponible.' : !e.connecte ? 'Facultatif : garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab.' : (e.premium ? '★ Premium · ' : 'Connecté·e · ') + e.email;
+    $('compte').textContent = e && e.connecte ? 'MON COMPTE' : 'ME CONNECTER';
+    $('buy').hidden = PREM({});
+    if (!$('s-stats').hidden || !$('s-set').hidden) renderGarden();
+  }
+  $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
+  if (window.XlndrCompte) XlndrCompte.init({ app: 'bestiole-focus', nom: 'Bestiole focus', accent: '#9be37a', onChange: updCompte }); else updCompte();
 
   // Reprise d'une séance après fermeture ou rechargement
   $('say').textContent = pick(SAY.idle);
