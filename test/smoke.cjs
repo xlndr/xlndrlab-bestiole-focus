@@ -5,6 +5,8 @@ const D = process.env.SHOT_DIR || '/tmp';
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   // horloge simulée (Playwright) : une séance de 25 min passe en quelques secondes, battements compris
   const p = await ctx.newPage();
+  // Serveur du compte joint (offres pixous, compte) : l'atelier n'a pas de réseau, on répond « rien d'ouvert ».
+  await ctx.route('https://compte.xlndrlab.online/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offres":[]}' }));
   await p.clock.install();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto('http://localhost:8080/'); await p.clock.runFor(800);

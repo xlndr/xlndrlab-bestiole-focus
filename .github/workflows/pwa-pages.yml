@@ -48,6 +48,7 @@ jobs:
           npx http-server "$APP_DIR" -p 8080 -s & sleep 2
           node -e "
           const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();const e=[];
+          await p.route('https://compte.xlndrlab.online/**',r=>r.fulfill({status:200,contentType:'application/json',body:'{\"offres\":[]}'}));
           p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&e.push(m.text()));
           const r=await p.goto('http://localhost:8080/');if(!r.ok())throw new Error('HTTP '+r.status());
           await p.waitForTimeout(1500);await b.close();if(e.length){console.error(e.join('\n'));process.exit(1)}console.log('Accueil OK')})()"
