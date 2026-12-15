@@ -22,13 +22,23 @@
   // Retour du Passe : l'adresse finit par #xc=<jeton>. On l'enlève tout de suite de l'adresse et de l'historique.
   var jetonPasse = null;
   try {
-    var mh = /^#xc=([A-Za-z0-9._-]{20,2000})$/.exec(location.hash || '');
-    if (mh) { jetonPasse = mh[1]; history.replaceState(history.state, '', location.pathname + location.search); }
+    var mh = /^#xc=([A-Za-z0-9._-]{20,2000})&s=([A-Za-z0-9]{16,64})$/.exec(location.hash || '');
+    if (/^#xc=/.test(location.hash || '')) history.replaceState(history.state, '', location.pathname + location.search);
+    // Le jeton n'est gardé que s'il répond à une demande partie d'ici (anti « connexion forcée » au compte d'un autre).
+    var attendu = sessionStorage.getItem('xc_passe'); sessionStorage.removeItem('xc_passe');
+    if (mh && attendu && mh[2] === attendu) jetonPasse = mh[1];
   } catch (e) {}
   // Dans une app des stores (Capacitor), on ne quitte pas l'app : connexion par code seulement.
+  // iPhone, app ajoutée à l'écran d'accueil : le Passe s'ouvrirait dans une vue Safari à part, sans retour possible. Code seulement.
+  function horsScopeIOS() { return window.navigator && window.navigator.standalone === true; }
   function natif() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
   function surPasse() { try { return location.origin === API; } catch (e) { return false; } }
-  function passe() { location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search); }
+  function passe() {
+    var a = new Uint8Array(16), s = ''; crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    try { sessionStorage.setItem('xc_passe', s); } catch (e) {}
+    location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search) + '&s=' + s;
+  }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
   var donnees = lire();
   var ecouteurs = [];
@@ -137,7 +147,7 @@
       'On garde seulement ton email, un pseudo si tu en choisis un, ton premium, tes thèmes et tes médailles, sur notre serveur en Europe (OVH). Tes parties restent sur ton téléphone. Le code part par Brevo, notre service d’envoi d’emails. Pas de pub, rien n’est revendu. Tu peux tout effacer quand tu veux. ',
       el('a', { href: cfg.legal, target: '_blank', rel: 'noopener', texte: 'Détails' })
     ]));
-    if (!natif() && !surPasse()) {
+    if (!natif() && !surPasse() && !horsScopeIOS()) {
       boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', passe));
       boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Déjà connecté·e à xlndr lab (page liens, autre app) ? Un appui suffit, sans nouveau code. Sinon, ou avec un code ici :' }));
     }
@@ -257,7 +267,15 @@
       return appel(methode, chemin, corps, donnees.token);
     },
     // Réservé à la page du Passe (même adresse que le serveur du compte) : jeton à remettre à une app de la liste blanche.
-    jetonPourPasse: function () { return surPasse() && donnees ? donnees.token : null; },
+    // Le jeton n'est remis qu'après un rafraîchissement réussi (200) : jamais un jeton expiré ou non vérifié.
+    jetonPourPasse: function () {
+      if (!surPasse() || !donnees || !donnees.token) return Promise.resolve(null);
+      return appel('POST', '/api/collections/users/auth-refresh', null, donnees.token).then(function (r) {
+        if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record }); return r.json.token; }
+        if (r.status === 401 || r.status === 404) ecrire(null);
+        return null;
+      }, function () { return null; });
+    },
     ouvrir: ouvrir, fermer: fermer, etat: etat, aAcces: aAcces, rafraichir: rafraichir,
     surChangement: function (f) { ecouteurs.push(f); },
     _cmp: cmp
