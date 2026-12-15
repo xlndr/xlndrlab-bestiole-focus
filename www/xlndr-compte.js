@@ -49,7 +49,7 @@
   function passe() {
     var a = new Uint8Array(16), s = ''; crypto.getRandomValues(a);
     for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
-    try { sessionStorage.setItem('xc_passe', s); } catch (e) {}
+    try { sessionStorage.setItem('xc_passe', s); if (sessionStorage.getItem('xc_passe') !== s) return false; } catch (e) { return false; }
     location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search) + '&s=' + s;
   }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
@@ -144,8 +144,8 @@
     }
     document.body.appendChild(fond);
     if (etat().connecte) { vueCompte(); rafraichir().then(function () { if (fond && fond.parentNode && etat().connecte) vueCompte(); }); }
-    else if (passePossible()) { vider('Connexion…'); boite.appendChild(el('p', { texte: 'On passe par le Passe xlndr : une seule connexion pour toutes les apps xlndr lab.' })); passe(); }
-    else vueEmail();
+    else if (passePossible() && navigator.onLine !== false && passe() !== false) { vider('Connexion…'); boite.appendChild(el('p', { texte: 'On passe par le Passe xlndr : une seule connexion pour toutes les apps xlndr lab.' })); }
+    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '');
   }
   function fermer() { if (fond && fond.parentNode) fond.parentNode.removeChild(fond); if (ouvreur && ouvreur.focus) try { ouvreur.focus(); } catch (e) {} }
   function vider(titre) {
