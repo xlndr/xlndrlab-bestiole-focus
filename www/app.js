@@ -352,6 +352,8 @@
   }
   $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
   if (window.XlndrCompte) XlndrCompte.init({ app: 'bestiole-focus', nom: 'Bestiole focus', accent: '#9be37a', onChange: updCompte }); else updCompte();
+  // Pixous (kit commun) : solde visible pour une personne connectée qui en a. Aucun objet payant dans cette app (mode mesure).
+  if (window.XlndrCompte && window.XlndrPixous) { XlndrPixous.badge($('pixous')); XlndrPixous.init({ app: 'bestiole-focus', nom: 'Bestiole focus' }); }
 
   // Reprise d'une séance après fermeture ou rechargement
   $('say').textContent = pick(SAY.idle);
