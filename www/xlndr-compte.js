@@ -1,4 +1,6 @@
-/* xlndr lab · module commun « Compte xlndr lab » v0.2.0 (identique dans chaque app).
+/* xlndr lab · module commun « Compte xlndr lab » v0.3.0 (identique dans chaque app).
+ * v0.3.0 : connexion centralisée. « Se connecter » passe toujours par le Passe (code tapé une fois pour toutes les apps),
+ *          et une app ouverte avec ?passe=1 (lien de la page liens) se connecte seule si le Passe l'est déjà.
  * v0.2.0 : « Passe xlndr ». Connexion faite une fois sur compte.xlndrlab.online/passe/, puis un appui par app, sans nouveau code.
  * Compte facultatif : l'app marche sans. Connexion par un code reçu par email, sans mot de passe.
  * Serveur : https://compte.xlndrlab.online (PocketBase, VPS OVH en Europe).
@@ -28,15 +30,26 @@
     var attendu = sessionStorage.getItem('xc_passe'); sessionStorage.removeItem('xc_passe');
     if (mh && attendu && mh[2] === attendu) jetonPasse = mh[1];
   } catch (e) {}
+  // Arrivée depuis la page liens (?passe=1) : on retire le paramètre de l'adresse et on se connectera seul au démarrage.
+  var autoPasse = false;
+  try {
+    var qs = new URLSearchParams(location.search);
+    if (qs.get('passe') === '1') {
+      autoPasse = true; qs.delete('passe');
+      var reste = qs.toString();
+      history.replaceState(history.state, '', location.pathname + (reste ? '?' + reste : '') + location.hash);
+    }
+  } catch (e) {}
   // Dans une app des stores (Capacitor), on ne quitte pas l'app : connexion par code seulement.
   // iPhone, app ajoutée à l'écran d'accueil : le Passe s'ouvrirait dans une vue Safari à part, sans retour possible. Code seulement.
   function horsScopeIOS() { return window.navigator && window.navigator.standalone === true; }
   function natif() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
   function surPasse() { try { return location.origin === API; } catch (e) { return false; } }
+  function passePossible() { return !natif() && !surPasse() && !horsScopeIOS(); }
   function passe() {
     var a = new Uint8Array(16), s = ''; crypto.getRandomValues(a);
     for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
-    try { sessionStorage.setItem('xc_passe', s); } catch (e) {}
+    try { sessionStorage.setItem('xc_passe', s); if (sessionStorage.getItem('xc_passe') !== s) return false; } catch (e) { return false; }
     location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search) + '&s=' + s;
   }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
@@ -131,7 +144,8 @@
     }
     document.body.appendChild(fond);
     if (etat().connecte) { vueCompte(); rafraichir().then(function () { if (fond && fond.parentNode && etat().connecte) vueCompte(); }); }
-    else vueEmail();
+    else if (passePossible() && navigator.onLine !== false && passe() !== false) { vider('Connexion…'); boite.appendChild(el('p', { texte: 'On passe par le Passe xlndr : une seule connexion pour toutes les apps xlndr lab.' })); }
+    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '');
   }
   function fermer() { if (fond && fond.parentNode) fond.parentNode.removeChild(fond); if (ouvreur && ouvreur.focus) try { ouvreur.focus(); } catch (e) {} }
   function vider(titre) {
@@ -147,7 +161,7 @@
       'On garde seulement ton email, un pseudo si tu en choisis un, ton premium, tes thèmes et tes médailles, sur notre serveur en Europe (OVH). Tes parties restent sur ton téléphone. Le code part par Brevo, notre service d’envoi d’emails. Pas de pub, rien n’est revendu. Tu peux tout effacer quand tu veux. ',
       el('a', { href: cfg.legal, target: '_blank', rel: 'noopener', texte: 'Détails' })
     ]));
-    if (!natif() && !surPasse() && !horsScopeIOS()) {
+    if (passePossible()) {
       boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', passe));
       boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Déjà connecté·e à xlndr lab (page liens, autre app) ? Un appui suffit, sans nouveau code. Sinon, ou avec un code ici :' }));
     }
@@ -258,7 +272,8 @@
         appel('POST', '/api/collections/users/auth-refresh', null, j).then(function (r) {
           if (r.status === 200 && r.json && r.json.token) ecrire({ token: r.json.token, record: r.json.record });
         }, function () {});
-      } else if (navigator.onLine !== false) rafraichir();
+      } else if (autoPasse && !etat().connecte && passePossible() && navigator.onLine !== false) { autoPasse = false; passe(); }
+      else if (navigator.onLine !== false) rafraichir();
       return etat();
     },
     passe: passe,
