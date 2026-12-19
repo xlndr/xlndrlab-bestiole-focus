@@ -321,7 +321,7 @@
     const ey = Math.round(cy) - 2, ex1 = big ? 11 : 12, ex2 = big ? 19 : 18;
     const blink = !fane && f % 12 === 11;
     for (const ex of [ex1, ex2]) {
-      if (fane || blink) { for (let i = 0; i < 3; i++) set(ex + i, ey + 2, 'contour'); if (fane) set(ex + (ex === ex1 ? 0 : 2), ey + 1, 'contour'); }
+      if (fane || blink) { const lx = ex === ex1 ? ex : ex - 1; for (let i = 0; i < 3; i++) set(lx + i, ey + 2, 'contour'); if (fane) set(ex === ex1 ? lx : lx + 2, ey + 1, 'contour'); }
       else { for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 4; dy++) set(ex + dx, ey + dy, 'contour'); set(ex, ey, 'reflet'); set(ex + 1, ey + 3, 'reflet'); }
     }
     // joues et bouche
