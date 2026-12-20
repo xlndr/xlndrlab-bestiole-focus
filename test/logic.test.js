@@ -98,11 +98,11 @@ test('Labo coupé : aucun événement', () => {
   assert.equal(s.log.length, 0);
 });
 
-test('sprite dans la grille 24×24, pour tous les stades', () => {
+test('sprite dans la grille 32×32, pour tous les stades', () => {
   for (const st of [0, 1, 2, 3]) for (const f of [false, true]) {
     const px = BF.sprite(st, 3, f);
     assert.ok(px.length > 30);
-    for (const p of px) assert.ok(p.x >= 0 && p.x < 24 && p.y >= 0 && p.y < 24);
+    for (const p of px) assert.ok(p.x >= 0 && p.x < 32 && p.y >= 0 && p.y < 32);
   }
 });
 

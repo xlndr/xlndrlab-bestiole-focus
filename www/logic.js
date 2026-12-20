@@ -265,75 +265,75 @@
   }
 
   /**
-   * Bestiole sur une grille 24×24, construite par formes (pixel art original, aucun sprite copié).
+   * Bestiole sur une grille 32×32, construite par formes (pixel art original, aucun sprite copié).
    * st : 0..3 (stade), fane : true si la bestiole a fané. Rend [{ x, y, c }].
    */
   function sprite(st, frame, fane) {
-    const W = 24, H = 24, px = [], f = frame || 0;
+    const W = 32, H = 32, px = [], f = frame || 0;
     const bob = (!fane && st >= 2 && f % 4 >= 2) ? 1 : 0;
     // pot de terre
-    for (let x = 6; x <= 17; x++) px.push({ x, y: 20, c: 'contour' });
-    for (let y = 21; y <= 23; y++) for (let x = 7 - (y === 21 ? 0 : 0); x <= 16; x++) {
-      const edge = x === 7 || x === 16 || y === 23;
-      px.push({ x, y, c: edge ? 'contour' : (y === 21 ? 'terre2' : 'terre') });
+    for (let x = 8; x <= 23; x++) px.push({ x, y: 26, c: 'contour' });
+    for (let y = 27; y <= 31; y++) for (let x = 9; x <= 22; x++) {
+      const edge = x === 9 || x === 22 || y === 31;
+      px.push({ x, y, c: edge ? 'contour' : (y === 27 ? 'terre2' : 'terre') });
     }
+    px.push({ x: 12, y: 29, c: 'terre2' }, { x: 17, y: 28, c: 'terre2' }, { x: 19, y: 30, c: 'terre2' });
     const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) px.push({ x, y, c }); };
     const blob = (cx, cy, rx, ry, body) => {
       const inside = (x, y) => { const dx = (x - cx) / rx, dy = (y - cy) / ry; return dx * dx + dy * dy <= 1; };
-      for (let y = 0; y < 20; y++) for (let x = 0; x < W; x++) {
-        if (inside(x, y)) set(x, y, (!inside(x + 1, y) || !inside(x, y + 1)) ? body[1] : body[0]);
+      for (let y = 0; y < 26; y++) for (let x = 0; x < W; x++) {
+        if (inside(x, y)) set(x, y, (!inside(x + 1, y) || !inside(x, y + 1) || !inside(x + 1, y + 1)) ? body[1] : body[0]);
         else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inside(x + a, y + b))) set(x, y, 'contour');
       }
     };
     if (st === 0) {
       // graine qui dort dans la terre
-      blob(11.5, 17.5 - (f % 6 === 5 ? 1 : 0), 3.6, 2.6, ['graine', 'contour']);
-      set(10, 17, 'reflet');
-      set(12, 15 - (f % 2), 'zzz'); set(14, 13 - (f % 2), 'zzz');
+      blob(15.5, 23.2 - (f % 6 === 5 ? 1 : 0), 4.8, 3.4, ['graine', 'contour']);
+      set(13, 22, 'reflet'); set(14, 22, 'reflet');
+      set(17, 19 - (f % 2), 'zzz'); set(18, 19 - (f % 2), 'zzz'); set(18, 18 - (f % 2), 'zzz');
+      set(21, 15 - (f % 2), 'zzz'); set(22, 15 - (f % 2), 'zzz'); set(22, 14 - (f % 2), 'zzz'); set(21, 13 - (f % 2), 'zzz'); set(22, 13 - (f % 2), 'zzz');
       return px;
     }
     if (st === 1) {
-      blob(11.5, 17.6, 3.6, 2.6, ['graine', 'contour']);
+      blob(15.5, 23.4, 4.8, 3.4, ['graine', 'contour']);
       // tige et deux feuilles
-      for (let y = 11; y <= 15; y++) set(11 + (f % 4 === 3 && y < 13 ? 1 : 0), y, 'feuille');
-      set(9, 11, 'feuille'); set(10, 11, 'feuille'); set(10, 12, 'feuille');
-      set(13, 10, 'feuille'); set(14, 10, 'feuille'); set(12, 11, 'feuille');
-      set(11, 17, 'contour'); set(12, 17, 'contour');
+      for (let y = 14; y <= 20; y++) { set(15 + (f % 4 === 3 && y < 17 ? 1 : 0), y, 'feuille'); set(16 + (f % 4 === 3 && y < 17 ? 1 : 0), y, 'feuille'); }
+      for (const [x, y] of [[11, 14], [12, 14], [13, 14], [12, 15], [13, 15], [14, 15], [13, 16], [17, 12], [18, 12], [19, 12], [20, 12], [18, 13], [19, 13], [20, 13], [17, 14], [18, 14]]) set(x, y, 'feuille');
+      set(15, 23, 'contour'); set(16, 23, 'contour');
       return px;
     }
     const big = st === 3;
-    const cy = (big ? 13.5 : 15) + (fane ? 2 : 0) + bob, rx = big ? 7.6 : 5.6, ry = big ? 6.2 : 4.6;
-    blob(11.5, cy, rx, ry, fane ? ['fane', 'fane2'] : ['corps', 'ombre']);
+    const cy = (big ? 17.3 : 19.8) + (fane ? 2 : 0) + bob, rx = big ? 10.4 : 7.6, ry = big ? 8.6 : 6.4;
+    blob(15.5, cy, rx, ry, fane ? ['fane', 'fane2'] : ['corps', 'ombre']);
     const top = Math.round(cy - ry) - 1;
     // feuille ou fleur sur la tête
     if (fane) {
-      set(11, top, 'fane2'); set(12, top + 1, 'fane2'); set(13, top + 2, 'fane2'); set(14, top + 3, 'fane2');
+      for (const [x, y] of [[15, 0], [16, 0], [17, 1], [18, 1], [19, 2], [20, 2], [20, 3], [21, 3]]) set(x, top + y, 'fane2');
     } else {
-      set(11, top, 'feuille'); set(12, top, 'feuille'); set(11, top - 1, 'feuille');
-      set(10, top - 2, 'feuille'); set(9, top - 2, 'feuille'); set(13, top - 1, 'feuille'); set(14, top - 2, 'feuille');
+      for (const [x, y] of [[15, 0], [16, 0], [15, -1], [16, -1], [14, -2], [15, -2], [13, -2], [12, -3], [13, -3], [17, -1], [18, -1], [18, -2], [19, -2], [19, -3]]) set(x, top + y, 'feuille');
       if (big) {
-        const fy = top - 4;
-        set(11, fy, 'fleur'); set(13, fy, 'fleur'); set(12, fy - 1, 'fleur'); set(12, fy + 1, 'fleur'); set(12, fy, 'coeur');
+        const fy = top - 6;
+        for (const [x, y] of [[15, 0], [16, 0], [14, 1], [17, 1], [14, 2], [17, 2], [15, 3], [16, 3], [13, 1], [18, 1], [13, 2], [18, 2]]) set(x, fy + y - 1, 'fleur');
+        set(15, fy + 1, 'coeur'); set(16, fy + 1, 'coeur'); set(15, fy + 2, 'coeur'); set(16, fy + 2, 'coeur');
       }
     }
     // yeux
-    const ey = Math.round(cy) - 1, ex1 = big ? 8 : 9, ex2 = big ? 14 : 13;
+    const ey = Math.round(cy) - 2, ex1 = big ? 11 : 12, ex2 = big ? 19 : 18;
     const blink = !fane && f % 12 === 11;
     for (const ex of [ex1, ex2]) {
-      if (fane) { set(ex, ey + 1, 'contour'); set(ex + 1, ey + 1, 'contour'); }
-      else if (blink) { set(ex, ey + 1, 'contour'); set(ex + 1, ey + 1, 'contour'); }
-      else { set(ex, ey, 'contour'); set(ex + 1, ey, 'contour'); set(ex, ey + 1, 'contour'); set(ex + 1, ey + 1, 'contour'); set(ex, ey, 'reflet'); }
+      if (fane || blink) { const lx = ex === ex1 ? ex : ex - 1; for (let i = 0; i < 3; i++) set(lx + i, ey + 2, 'contour'); if (fane) set(ex === ex1 ? lx : lx + 2, ey + 1, 'contour'); }
+      else { for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 4; dy++) set(ex + dx, ey + dy, 'contour'); set(ex, ey, 'reflet'); set(ex + 1, ey + 3, 'reflet'); }
     }
     // joues et bouche
-    const my = ey + 3;
+    const my = ey + 5;
     if (fane) {
-      set(11, my, 'contour'); set(12, my, 'contour'); set(10, my + 1, 'contour'); set(13, my + 1, 'contour');
-      set(ex2 + 3, ey, 'larme'); set(ex2 + 3, ey + 1, 'larme');
+      for (const [x, y] of [[14, my], [15, my], [16, my], [17, my], [13, my + 1], [18, my + 1]]) set(x, y, 'contour');
+      set(ex2 + 4, ey, 'larme'); set(ex2 + 4, ey + 1, 'larme'); set(ex2 + 4, ey + 2, 'larme');
     } else {
-      set(ex1 - 1, my - 1, 'joue'); set(ex2 + 2, my - 1, 'joue');
-      if (big) { set(10, my, 'contour'); set(11, my + 1, 'contour'); set(12, my + 1, 'contour'); set(13, my, 'contour'); }
-      else { set(11, my, 'contour'); set(12, my, 'contour'); }
-      set(Math.round(11.5 - rx + 2), Math.round(cy) - 2, 'reflet');
+      for (const dx of [0, 1, 2]) { set(ex1 - 2 - dx + 1, my - 1, 'joue'); set(ex2 + 3 + dx - 1, my - 1, 'joue'); }
+      if (big) { for (const [x, y] of [[13, my], [14, my + 1], [15, my + 1], [16, my + 1], [17, my + 1], [18, my]]) set(x, y, 'contour'); }
+      else { for (const [x, y] of [[14, my], [15, my + 1], [16, my + 1], [17, my]]) set(x, y, 'contour'); }
+      set(Math.round(15.5 - rx + 3), Math.round(cy) - 3, 'reflet'); set(Math.round(15.5 - rx + 4), Math.round(cy) - 4, 'reflet'); set(Math.round(15.5 - rx + 3), Math.round(cy) - 4, 'reflet');
     }
     return px;
   }

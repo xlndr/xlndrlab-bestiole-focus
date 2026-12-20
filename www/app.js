@@ -39,14 +39,14 @@
 
   function paint(cv, st, frame, fane, sp) {
     const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, 24, 24);
+    ctx.clearRect(0, 0, 32, 32);
     for (const p of BF.sprite(st, frame, fane)) {
       ctx.fillStyle = sp[p.c] || COLORS[p.c] || '#f0f';
       ctx.fillRect(p.x, p.y, 1, 1);
     }
     if (sp.bonnet && !fane && st >= 2 && window.XS) { // skin de Noël : bonnet posé sur la tête
-      const tete = BF.sprite(st, frame, fane).filter(p => p.c === 'corps' || p.c === 'ombre').reduce((m, p) => Math.min(m, p.y), 24);
-      XS.dessinerBonnet(ctx, 6, tete - 5, COLORS.contour);
+      const tete = BF.sprite(st, frame, fane).filter(p => p.c === 'corps' || p.c === 'ombre').reduce((m, p) => Math.min(m, p.y), 32);
+      XS.dessinerBonnet(ctx, 10, tete - 6, COLORS.contour);
     }
   }
 
@@ -215,7 +215,7 @@
     $('garden').innerHTML = '';
     const g = BF.garden(s, 36);
     for (const x of g) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32; cv.className = 'px';
       paint(cv, x.ok ? 3 : 2, 0, !x.ok, spOf(x.sp));
       cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', (x.ok ? 'Adulte' : 'Fanée') + ', ' + x.min + ' min, le ' + x.t);
       cv.title = x.t + ' · ' + x.min + ' min';
@@ -228,7 +228,7 @@
       d.className = 'skin' + (s.sp === k.id ? ' on' : '');
       const ouvert = k.libre || ACCES(k), px = ouvert ? null : pxOffre(k);
       d.setAttribute('aria-label', k.nom + (ouvert ? '' : px ? ' (verrouillée, ' + px.prix + ' pixous)' : ' (verrouillée)'));
-      const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32; cv.className = 'px';
       paint(cv, 3, 0, false, k);
       d.append(cv, document.createTextNode(k.nom));
       if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = px ? '🔒 ' + px.prix : '🔒'; d.appendChild(l); }
