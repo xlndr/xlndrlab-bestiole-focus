@@ -127,7 +127,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
     <div class="row"><button class="btn sky sm" id="compte">ME CONNECTER</button><button class="btn sm" id="pixous" aria-label="Mes pixous" hidden></button></div>
 
     <h2>LE LABO</h2>
-    <p class="small">Le Labo garde sur ton téléphone quelques chiffres anonymes (au jour près, sans heure ni nom). Rien ne part sans ton appui sur « Envoyer mes données ».</p>
+    <p class="small">Le Labo garde sur ton téléphone quelques chiffres anonymes (au jour près, sans heure ni nom). En plus, des totaux anonymes de la semaine sont envoyés (voir Confidentialité). Couper le Labo arrête tout.</p>
     <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="labo" style="width:28px;height:28px"> Labo actif (le couper efface ses chiffres)</label>
     <div class="box" id="door">
       <b>Porte mystère :</b> tu voudrais un focus à plusieurs, autour de la même table (chacun·e son téléphone, une seule forêt) ?
@@ -209,6 +209,8 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 <script src="xlndr-pixous.js"></script>
 <script src="saison.js"></script>
 <script src="logic.js"></script>
+<script src="kit/modules/xlndr-labo.js" data-app="bestiole-focus"></script>
+<script src="kit/modules/xlndr-n1.js" data-app="bestiole-focus"></script>
 <script src="app.js"></script>
 </body>
 </html>

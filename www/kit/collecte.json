@@ -1,0 +1,61 @@
+{
+ "format": "xlndr-collecte/v1",
+ "app": "bestiole-focus",
+ "nom": "Bestiole Focus",
+ "version": 1,
+ "envoi_auto_n1": true,
+ "note": "Niveau 1 seulement, activé avec l'accord du pilote le 22/12/2026 (T-224).",
+ "donnees": [
+  {
+   "cle": "ouvertures",
+   "niveau": 1,
+   "libelle": "Ouvertures de l'app",
+   "finalite": "améliorer l'app",
+   "decision": "l'app sert-elle",
+   "duree": "24 mois"
+  },
+  {
+   "cle": "installations",
+   "niveau": 1,
+   "libelle": "Ouvertures depuis l'écran d'accueil (1 fois par appareil)",
+   "finalite": "améliorer l'app",
+   "decision": "priorité à l'installation",
+   "duree": "24 mois"
+  },
+  {
+   "cle": "fun",
+   "niveau": 1,
+   "libelle": "Note « c'était fun ? »",
+   "valeurs": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "finalite": "améliorer l'app",
+   "decision": "garder, couper ou améliorer",
+   "duree": "24 mois"
+  },
+  {
+   "cle": "sessions",
+   "niveau": 1,
+   "libelle": "Sessions lancées",
+   "finalite": "améliorer l'app",
+   "decision": "le minuteur sert-il",
+   "duree": "24 mois"
+  },
+  {
+   "cle": "sessions_fin",
+   "niveau": 1,
+   "libelle": "Sessions finies ou abandonnées",
+   "valeurs": [
+    "finie",
+    "abandonnee"
+   ],
+   "finalite": "améliorer l'app",
+   "decision": "va-t-on jusqu'au bout",
+   "duree": "24 mois"
+  }
+ ]
+}

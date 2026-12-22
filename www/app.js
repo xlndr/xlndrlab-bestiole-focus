@@ -119,12 +119,18 @@
 
   $('go').onclick = () => {
     BF.start(s); save(); last = null; lastStage = -1;
-    log('focus_debut', { duree: s.dur, mode: s.mode });
+    log('focus_debut', { duree: s.dur, mode: s.mode }); mesure('sessions');
     wakeOn(); render();
     if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(30);
   };
 
+  // Mesure anonyme (totaux de la semaine) : rien si le Labo est coupé.
+  function mesure(k) { if (window.XlndrN1 && s.labo !== false) XlndrN1.compter(k); }
+  // Labo déjà coupé : on efface les totaux en attente et on ne compte plus.
+  if (s.labo === false && window.XlndrN1) XlndrN1.choisir(false);
+
   function ended(res) {
+    mesure('sessions_fin.' + (res === 'ok' ? 'finie' : 'abandonnee'));
     if (res === 'ok') {
       last = { st: 3, fane: false };
       $('say').textContent = pick(SAY.ok);
@@ -295,7 +301,7 @@
     for (let i = 1; i <= 5; i++) {
       const b = document.createElement('button');
       b.textContent = '🌱'; b.setAttribute('aria-label', i + ' sur 5'); b.style.opacity = .35 + i * .13;
-      b.onclick = () => { log('note_fun', { valeur: i }); s.rated = BF.dayKey(); save(); close('m-rate'); toast(s.labo === false ? 'Labo coupé : rien n’est enregistré' : 'Merci pour ta note !'); };
+      b.onclick = () => { log('note_fun', { valeur: i }); mesure('fun.' + i); s.rated = BF.dayKey(); save(); close('m-rate'); toast(s.labo === false ? 'Labo coupé : rien n’est enregistré' : 'Merci pour ta note !'); };
       $('stars').appendChild(b);
     }
     open('m-rate');
@@ -343,6 +349,7 @@
   $('mode').onchange = () => { s.mode = $('mode').value === 'souple' ? 'souple' : 'strict'; save(); render(); log('reglage', { mode: s.mode }); };
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
+    if (window.XlndrN1) XlndrN1.choisir(s.labo);
     if (!s.labo) { s.log = []; s.door = ''; s.rated = ''; }
     save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
