@@ -70,3 +70,20 @@ test('app isolée (isole: true) : ni passage automatique ni déconnexion venue d
   m.etat.cookie = 'xl_etat=0.2000';
   assert.strictEqual(m.ouvrir(stock(1000), new Map(), { isole: true }).etat().connecte, true);
 });
+
+test('rendre son premium : vu sans, le droit reste, reprise gratuite', () => {
+  const C = charger(rec({ premium: true, premium_versions: { demo: '0.1.6' } })); C.init({ app: 'demo' });
+  assert.equal(C.rendrePremium(true), true);
+  assert.equal(C.etat().premium, false);
+  assert.equal(C.etat().rendu, true);
+  assert.equal(C.aAcces('0.1.0'), false);
+  assert.equal(C.rendrePremium(false), true);
+  assert.equal(C.etat().premium, true);
+  assert.equal(C.aAcces('0.1.0'), true);
+});
+
+test('rendre son premium : rien à rendre sans premium', () => {
+  const C = charger(rec({})); C.init({ app: 'demo' });
+  assert.equal(C.rendrePremium(true), false);
+  assert.equal(C.etat().rendu, false);
+});

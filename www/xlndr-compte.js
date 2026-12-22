@@ -113,12 +113,22 @@
     for (var i = 0; i < 3; i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
     return 0;
   }
+  // « Rendre mon premium » : choix gardé sur cet appareil. Le droit reste sur le compte, on le reprend gratuitement.
+  function cleRendu() { return 'xlndr_premium_rendu'; }
+  function estRendu(id) { try { return localStorage.getItem(cleRendu()) === id; } catch (e) { return false; } }
+  function rendrePremium(oui) {
+    var r = donnees && donnees.record;
+    if (!r || !r.premium) return false;
+    try { if (oui) localStorage.setItem(cleRendu(), r.id); else localStorage.removeItem(cleRendu()); } catch (e) { return false; }
+    prevenir();
+    return true;
+  }
   function etat() {
     var r = donnees && donnees.record;
     if (!r) return { connecte: false, premium: false, versions: {}, themes: [], medailles: [] };
     return {
       connecte: true, email: r.email, pseudo: r.pseudo || '',
-      premium: !!r.premium, depuis: r.premium_depuis || '',
+      premium: !!r.premium && !estRendu(r.id), rendu: !!r.premium && estRendu(r.id), depuis: r.premium_depuis || '',
       versions: (r.premium_versions && typeof r.premium_versions === 'object') ? r.premium_versions : {},
       themes: Array.isArray(r.themes) ? r.themes : [], medailles: Array.isArray(r.medailles) ? r.medailles : []
     };
@@ -281,9 +291,14 @@
       boite.appendChild(el('p', { classe: 'xc-ok', texte: v
         ? '★ Premium xlndr lab. Tout ce qui existait dans ' + cfg.nom + ' en version ' + v + ' est à toi, à vie.'
         : '★ Premium xlndr lab. ' + cfg.nom + ' est sortie après ton premium : son contenu premium passera par la boutique.' }));
+    } else if (e.rendu) {
+      boite.appendChild(el('p', { classe: 'xc-ok', texte: 'Tu as rendu ton premium : tu vois ' + cfg.nom + ' sans. Le reprendre est gratuit.' }));
     } else {
       boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Pas de premium pour l’instant. Rien n’est en vente : le premium est offert à la main pendant le test.' }));
     }
+    if (e.premium || e.rendu) boite.appendChild(bouton(e.rendu ? 'Reprendre mon premium' : 'Rendre mon premium', 'xc-sec', function () {
+      if (rendrePremium(!e.rendu)) vueCompte(e.rendu ? '✨ Premium retrouvé, gratuitement.' : '🎁 Premium rendu. Quelle élégance.');
+    }));
     // Pseudo
     var f = el('form');
     var i = el('input', { id: 'xc-pseudo', type: 'text', maxlength: '24', autocomplete: 'nickname', placeholder: 'Pseudo (facultatif)', 'aria-label': 'Pseudo, facultatif' });
@@ -323,7 +338,7 @@
     boite.appendChild(bouton('Oui, tout effacer', 'xc-rouge', function () {
       this.disabled = true;
       appel('DELETE', '/api/collections/users/records/' + donnees.record.id, null, donnees.token).then(function (r) {
-        if (r.status === 204 || r.status === 404) { ecrire(null); poserTemoin(false, Date.now()); vider('Compte supprimé'); boite.appendChild(el('p', { texte: 'C’est fait : toutes tes données de compte sont effacées.' })); boite.appendChild(bouton('Fermer', '', fermer)); }
+        if (r.status === 204 || r.status === 404) { ecrire(null); try { localStorage.removeItem(cleRendu()); } catch (e) {} poserTemoin(false, Date.now()); vider('Compte supprimé'); boite.appendChild(el('p', { texte: 'C’est fait : toutes tes données de compte sont effacées.' })); boite.appendChild(bouton('Fermer', '', fermer)); }
         else err.textContent = messageErreur(r);
       }, function () { err.textContent = messageErreur(null); });
     }));
@@ -381,7 +396,7 @@
     oublier: function () { if (surPasse()) { ecrire(null); poserTemoin(false, Date.now()); } },
     // Réservé à la page du Passe : personne n'y est connecté, les apps n'ont plus à y passer seules.
     pasConnecte: function () { if (surPasse()) poserTemoin(false); },
-    ouvrir: ouvrir, fermer: fermer, etat: etat, aAcces: aAcces, rafraichir: rafraichir,
+    ouvrir: ouvrir, fermer: fermer, etat: etat, aAcces: aAcces, rendrePremium: rendrePremium, rafraichir: rafraichir,
     surChangement: function (f) { ecouteurs.push(f); },
     _cmp: cmp
   };

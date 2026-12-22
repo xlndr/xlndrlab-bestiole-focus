@@ -156,6 +156,8 @@
   function debloquer(objet) {
     return new Promise(function (resoudre) {
       if (possede(objet)) return resoudre(true);
+      // Premium rendu : on ne laisse pas dépenser des pixous pour ce qui se reprend gratuitement.
+      if (C() && C().etat().rendu) { window.alert('Tu as rendu ton premium : reprends-le (c’est gratuit) dans « Mon compte » avant de dépenser des pixous.'); return resoudre(false); }
       var o = offre(objet);
       if (!o) return resoudre(false); // pas d'offre ouverte : l'objet n'est pas payant
       montrer('Débloquer « ' + o.nom + ' »');
