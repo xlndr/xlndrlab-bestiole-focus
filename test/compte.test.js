@@ -38,7 +38,7 @@ function monde(hote) {
     const document = { documentElement: { style: { setProperty() {} } }, addEventListener() {} };
     Object.defineProperty(document, 'cookie', { get: () => etat.cookie, set: v => { etat.cookie = v.split(';')[0]; } });
     const ctx = vm.createContext({ window, document, location, navigator: { onLine: true }, localStorage: boite(stockage), sessionStorage: boite(session),
-      history: { replaceState() {} }, URLSearchParams, crypto: require('node:crypto').webcrypto, fetch: () => new Promise(() => {}), setTimeout: () => 0, clearTimeout });
+      history: { replaceState() {} }, URLSearchParams, crypto: require('node:crypto').webcrypto, fetch: () => Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }), setTimeout: () => 0, clearTimeout });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'xlndr-compte.js'), 'utf8'), ctx);
     window.XlndrCompte.init(Object.assign({ app: 'demo' }, options));
     return window.XlndrCompte;
@@ -46,9 +46,10 @@ function monde(hote) {
   return { etat, ouvrir };
 }
 const stock = depuis => new Map([['xlndr_compte_v1', JSON.stringify({ token: 't', depuis, record: { id: 'x', email: 'a@b.fr' } })]]);
-test('connecté·e ailleurs : passage automatique par le Passe, une seule fois', () => {
+test('connecté·e ailleurs : passage automatique par le Passe, une seule fois', async () => {
   const m = monde('gourde-pixel.xlndrlab.online'); m.etat.cookie = 'xl_etat=1.0'; const s = new Map(), t = new Map();
-  m.ouvrir(s, t); m.ouvrir(s, t);
+  const tic = () => new Promise(r => setImmediate(r));
+  m.ouvrir(s, t); await tic(); await tic(); m.ouvrir(s, t); await tic(); await tic();
   assert.strictEqual(m.etat.allees.length, 1); assert.match(m.etat.allees[0], /\/passe\/\?retour=.*&auto=1$/);
 });
 test('déconnecté·e ailleurs : le jeton plus ancien est oublié, un plus récent est gardé', () => {

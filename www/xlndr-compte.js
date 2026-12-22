@@ -60,7 +60,13 @@
     location.href = PASSE + '?retour=' + ici() + '&s=' + s + (sortieEnAttente() ? '&sortir=1' : '') + (auto === true ? '&auto=1' : '');
   }
   function ici() { return encodeURIComponent(location.origin + location.pathname + location.search); }
-  function sortieEnAttente() { try { return localStorage.getItem(SORTIE) === '1'; } catch (e) { return false; } }
+  function sortieEnAttente() {
+    try {
+      var t = lireTemoin();
+      if (t && t.connecte) localStorage.removeItem(SORTIE); // reconnexion faite depuis, ailleurs : ne pas la défaire
+      return localStorage.getItem(SORTIE) === '1';
+    } catch (e) { return false; }
+  }
   // Déconnexion : le jeton de l'app, puis la session du Passe (autre adresse : seul le Passe peut l'effacer).
   // Hors ligne, la demande est gardée et part avec la prochaine connexion (&sortir=1).
   function deconnecter() {
@@ -91,6 +97,7 @@
   // Déconnexion faite ailleurs après la connexion d'ici : on oublie le jeton.
   function suivreSortie() {
     var t = lireTemoin();
+    if (t) poserTemoin(t.connecte, t.sortie);
     if (donnees && t && t.sortie > (donnees.depuis || 0)) ecrire(null);
   }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
@@ -191,7 +198,7 @@
     document.body.appendChild(fond);
     if (etat().connecte) { vueCompte(); rafraichir().then(function () { if (fond && fond.parentNode && etat().connecte) vueCompte(); }); }
     else if (passePossible() && navigator.onLine !== false && passe() !== false) { vider('Connexion…'); boite.appendChild(el('p', { texte: 'On passe par le Passe xlndr : une seule connexion pour toutes les apps xlndr lab.' })); }
-    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '');
+    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '', navigator.onLine !== false);
   }
   function fermer() { if (fond && fond.parentNode) fond.parentNode.removeChild(fond); if (ouvreur && ouvreur.focus) try { ouvreur.focus(); } catch (e) {} }
   function vider(titre) {
@@ -200,7 +207,7 @@
     boite.appendChild(h); setTimeout(function () { try { h.focus(); } catch (e) {} }, 30);
   }
 
-  function vueEmail(erreur) {
+  function vueEmail(erreur, sansPasse) {
     vider('Ton compte xlndr lab');
     boite.appendChild(el('p', { texte: 'Facultatif : ' + cfg.nom + ' marche très bien sans. Le compte garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab, sur tous tes appareils.' }));
     boite.appendChild(el('p', { classe: 'xc-petit' }, [
@@ -208,6 +215,16 @@
       el('a', { href: cfg.legal, target: '_blank', rel: 'noopener', texte: 'Détails' })
     ]));
     if (passePossible()) {
+      if (!cfg.isole && !sansPasse) {
+        boite.appendChild(el('p', { classe: 'xc-err', role: 'alert', texte: erreur || '' }));
+        boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', function () {
+          if (navigator.onLine === false) vueEmail('Pas de réseau. Réessaie quand tu as du réseau.');
+          else if (passe() === false) vueEmail('', true); // Passe impossible dans ce navigateur : code ici
+        }));
+        boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Un seul code pour toutes les apps xlndr lab.' }));
+        boite.appendChild(bouton('Plus tard', 'xc-sec', fermer));
+        return;
+      }
       boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', function () { passe(); }));
       boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Déjà connecté·e à xlndr lab (page liens, autre app) ? Un appui suffit, sans nouveau code. Sinon, ou avec un code ici :' }));
     }
@@ -323,16 +340,20 @@
       suivreSortie();
       prevenir();
       var temoin = lireTemoin(), dejaTente = true;
-      try { dejaTente = sessionStorage.getItem('xc_auto') === '1'; } catch (e) {}
+      try { dejaTente = !!temoin && sessionStorage.getItem('xc_auto') === String(temoin.sortie); } catch (e) {}
       if (jetonPasse) { // jeton apporté par le Passe : on le vérifie auprès du serveur avant de le garder
         var j = jetonPasse; jetonPasse = null;
         appel('POST', '/api/collections/users/auth-refresh', null, j).then(function (r) {
           if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record, depuis: Date.now() }); poserTemoin(true); }
         }, function () {});
       } else if (autoPasse && !etat().connecte && passePossible() && navigator.onLine !== false) { autoPasse = false; passe(); }
-      // Connecté·e ailleurs sur xlndr lab : on passe par le Passe sans rien demander (une fois par onglet, jamais en boucle).
+      // Connecté·e ailleurs sur xlndr lab : on passe par le Passe sans rien demander (une fois par onglet entre deux déconnexions, jamais en boucle).
       else if (!etat().connecte && temoin && temoin.connecte && !dejaTente && passePossible() && navigator.onLine !== false) {
-        try { sessionStorage.setItem('xc_auto', '1'); passe(true); } catch (e) {}
+        // Seulement si le serveur répond : sinon l'app resterait bloquée sur une page d'erreur au lieu de s'ouvrir.
+        appel('GET', '/sante').then(function (r) {
+          if (r.status !== 200 || etat().connecte) return;
+          try { sessionStorage.setItem('xc_auto', String(temoin.sortie)); passe(true); } catch (e) {}
+        }, function () {});
       }
       else if (navigator.onLine !== false) rafraichir();
       return etat();
