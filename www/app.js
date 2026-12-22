@@ -126,6 +126,8 @@
 
   // Mesure anonyme (totaux de la semaine) : rien si le Labo est coupé.
   function mesure(k) { if (window.XlndrN1 && s.labo !== false) XlndrN1.compter(k); }
+  // Labo déjà coupé : on efface les totaux en attente et on ne compte plus.
+  if (s.labo === false && window.XlndrN1) XlndrN1.choisir(false);
 
   function ended(res) {
     mesure('sessions_fin.' + (res === 'ok' ? 'finie' : 'abandonnee'));
