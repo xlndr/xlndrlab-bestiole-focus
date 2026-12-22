@@ -19,7 +19,7 @@ Code visible mais **tous droits réservés** (voir `LICENSE`). Les polices reste
 
 ## Process (comme Gourde pixel)
 - Une PR = une chose, CI verte, revue par un autre agent avant fusion.
-- **Release / mise en prod = accord du pilote** : le tag `vX.Y.Z` déclenche la publication Pages (job `prod`). Le pilote publie la release depuis `releases/new?tag=vX.Y.Z&target=main`.
+- **Release / mise en prod = accord du pilote**, une par une : après son OK, l'équipe fusionne la nouvelle version (`VERSION` de `www/sw.js`) dans `main`, et le workflow publie puis crée la release et le tag `vX.Y.Z`. Plan B : publier la release depuis `releases/new?tag=vX.Y.Z&target=main`.
 - Avant la 1re mise en prod : dépôt public, Pages activé (source « GitHub Actions »), DNS `bestiole-focus` CNAME → `xlndr.github.io` chez OVH, domaine perso dans Settings > Pages.
 
 ## Suite prévue
