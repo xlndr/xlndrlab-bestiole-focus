@@ -1,4 +1,6 @@
-/* xlndr lab · module commun « Compte xlndr lab » v0.3.0 (identique dans chaque app).
+/* xlndr lab · module commun « Compte xlndr lab » v0.3.1 (identique dans chaque app).
+ * v0.3.1 : « Me déconnecter » ferme aussi la session du Passe (sinon « Se connecter » reconnectait sans rien demander),
+ *          et un rafraîchissement en cours ne peut plus reconnecter après la déconnexion.
  * v0.3.0 : connexion centralisée. « Se connecter » passe toujours par le Passe (code tapé une fois pour toutes les apps),
  *          et une app ouverte avec ?passe=1 (lien de la page liens) se connecte seule si le Passe l'est déjà.
  * v0.2.0 : « Passe xlndr ». Connexion faite une fois sur compte.xlndrlab.online/passe/, puis un appui par app, sans nouveau code.
@@ -21,9 +23,11 @@
   var API = window.XLNDR_COMPTE_API || 'https://compte.xlndrlab.online'; // surcharge réservée aux tests
   var CLE = 'xlndr_compte_v1';
   var PASSE = API + '/passe/';
+  var SORTIE = 'xlndr_compte_sortie'; // déconnexion demandée ici, pas encore confirmée par le Passe
   // Retour du Passe : l'adresse finit par #xc=<jeton>. On l'enlève tout de suite de l'adresse et de l'historique.
   var jetonPasse = null;
   try {
+    if (location.hash === '#xc=sorti') localStorage.removeItem(SORTIE); // le Passe confirme qu'il est déconnecté
     var mh = /^#xc=([A-Za-z0-9._-]{20,2000})&s=([A-Za-z0-9]{16,64})$/.exec(location.hash || '');
     if (/^#xc=/.test(location.hash || '')) history.replaceState(history.state, '', location.pathname + location.search);
     // Le jeton n'est gardé que s'il répond à une demande partie d'ici (anti « connexion forcée » au compte d'un autre).
@@ -50,14 +54,28 @@
     var a = new Uint8Array(16), s = ''; crypto.getRandomValues(a);
     for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
     try { sessionStorage.setItem('xc_passe', s); if (sessionStorage.getItem('xc_passe') !== s) return false; } catch (e) { return false; }
-    location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search) + '&s=' + s;
+    location.href = PASSE + '?retour=' + ici() + '&s=' + s + (sortieEnAttente() ? '&sortir=1' : '');
   }
+  function ici() { return encodeURIComponent(location.origin + location.pathname + location.search); }
+  function sortieEnAttente() { try { return localStorage.getItem(SORTIE) === '1'; } catch (e) { return false; } }
+  // Déconnexion : le jeton de l'app, puis la session du Passe (autre adresse : seul le Passe peut l'effacer).
+  // Hors ligne, la demande est gardée et part avec la prochaine connexion (&sortir=1).
+  function deconnecter() {
+    ecrire(null);
+    if (!passePossible()) { vueEmail(); return; }
+    try { localStorage.setItem(SORTIE, '1'); } catch (e) {}
+    if (navigator.onLine === false) { vueEmail('Pas de réseau : le Passe sera déconnecté à ta prochaine connexion.'); return; }
+    vider('Déconnexion…');
+    location.href = PASSE + '?sortir=1&retour=' + ici();
+  }
+  // Vrai si le jeton utilisé pour une requête n'est plus celui gardé (déconnexion pendant l'attente, ici ou dans un autre onglet).
+  function perime(j) { return !donnees || donnees.token !== j || !lire(); }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
   var donnees = lire();
   var ecouteurs = [];
 
   function lire() { try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (e) { return null; } }
-  function ecrire(d) { donnees = d; try { if (d) localStorage.setItem(CLE, JSON.stringify(d)); else localStorage.removeItem(CLE); } catch (e) {} prevenir(); }
+  function ecrire(d) { donnees = d; try { if (d) { localStorage.setItem(CLE, JSON.stringify(d)); localStorage.removeItem(SORTIE); } else localStorage.removeItem(CLE); } catch (e) {} prevenir(); }
   function prevenir() { var e = etat(); if (cfg.onChange) try { cfg.onChange(e); } catch (x) {} ecouteurs.forEach(function (f) { try { f(e); } catch (x) {} }); }
 
   function cmp(a, b) {
@@ -104,7 +122,9 @@
   // Au démarrage : on rafraîchit le compte (premium donné entre-temps…). Hors ligne : on garde la copie.
   function rafraichir() {
     if (!donnees || !donnees.token) return Promise.resolve(etat());
-    return appel('POST', '/api/collections/users/auth-refresh', null, donnees.token).then(function (r) {
+    var jeton = donnees.token;
+    return appel('POST', '/api/collections/users/auth-refresh', null, jeton).then(function (r) {
+      if (perime(jeton)) return etat();
       if (r.status === 200 && r.json) ecrire({ token: r.json.token, record: r.json.record });
       else if (r.status === 401 || r.status === 404) ecrire(null); // compte supprimé ou session expirée
       return etat();
@@ -230,8 +250,10 @@
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var p = i.value.replace(/[<>]/g, '').trim().slice(0, 24);
-      appel('PATCH', '/api/collections/users/records/' + donnees.record.id, { pseudo: p }, donnees.token).then(function (r) {
-        if (r.status === 200) { ecrire({ token: donnees.token, record: r.json }); msg.textContent = 'Pseudo enregistré.'; }
+      var jeton = donnees.token;
+      appel('PATCH', '/api/collections/users/records/' + donnees.record.id, { pseudo: p }, jeton).then(function (r) {
+        if (perime(jeton)) return;
+        if (r.status === 200) { ecrire({ token: jeton, record: r.json }); msg.textContent = 'Pseudo enregistré.'; }
         else msg.textContent = messageErreur(r);
       }, function () { msg.textContent = messageErreur(null); });
     };
@@ -242,7 +264,10 @@
     d.appendChild(el('pre', { texte: JSON.stringify(vue, null, 2) }));
     boite.appendChild(d);
     boite.appendChild(bouton('Fermer', '', fermer));
-    boite.appendChild(bouton('Me déconnecter de cet appareil', 'xc-sec', function () { ecrire(null); vueEmail(); }));
+    boite.appendChild(bouton('Me déconnecter de cet appareil', 'xc-sec', deconnecter));
+    boite.appendChild(el('p', { classe: 'xc-petit', texte: passePossible()
+      ? 'Déconnecte cette app et le Passe : il faudra un nouveau code. Les autres apps déjà connectées le restent.'
+      : 'Les autres apps déjà connectées le restent.' }));
     var sup = bouton('Supprimer mon compte', 'xc-rouge', function () { vueSuppression(); });
     boite.appendChild(sup);
   }
@@ -285,12 +310,16 @@
     // Le jeton n'est remis qu'après un rafraîchissement réussi (200) : jamais un jeton expiré ou non vérifié.
     jetonPourPasse: function () {
       if (!surPasse() || !donnees || !donnees.token) return Promise.resolve(null);
-      return appel('POST', '/api/collections/users/auth-refresh', null, donnees.token).then(function (r) {
+      var jeton = donnees.token;
+      return appel('POST', '/api/collections/users/auth-refresh', null, jeton).then(function (r) {
+        if (perime(jeton)) return null;
         if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record }); return r.json.token; }
         if (r.status === 401 || r.status === 404) ecrire(null);
         return null;
       }, function () { return null; });
     },
+    // Réservé à la page du Passe : une app demande la déconnexion.
+    oublier: function () { if (surPasse()) ecrire(null); },
     ouvrir: ouvrir, fermer: fermer, etat: etat, aAcces: aAcces, rafraichir: rafraichir,
     surChangement: function (f) { ecouteurs.push(f); },
     _cmp: cmp
