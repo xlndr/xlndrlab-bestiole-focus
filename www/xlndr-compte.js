@@ -1,4 +1,8 @@
-/* xlndr lab · module commun « Compte xlndr lab » v0.3.0 (identique dans chaque app).
+/* xlndr lab · module commun « Compte xlndr lab » v0.4.0 (identique dans chaque app).
+ * v0.4.0 : une seule connexion pour tout xlndr lab. Un témoin commun à *.xlndrlab.online (cookie xl_etat : « connecté·e ou non »
+ *          et date de la dernière déconnexion, jamais le jeton) : une app ouverte se connecte seule par le Passe, ou se déconnecte.
+ * v0.3.1 : « Me déconnecter » ferme aussi la session du Passe (sinon « Se connecter » reconnectait sans rien demander),
+ *          et un rafraîchissement en cours ne peut plus reconnecter après la déconnexion.
  * v0.3.0 : connexion centralisée. « Se connecter » passe toujours par le Passe (code tapé une fois pour toutes les apps),
  *          et une app ouverte avec ?passe=1 (lien de la page liens) se connecte seule si le Passe l'est déjà.
  * v0.2.0 : « Passe xlndr ». Connexion faite une fois sur compte.xlndrlab.online/passe/, puis un appui par app, sans nouveau code.
@@ -10,6 +14,7 @@
  * Usage :
  *   <script src="xlndr-compte.js" defer></script>
  *   XlndrCompte.init({ app: 'party-quest', nom: 'Party Quest', onChange: etat => ... });
+ *   // isole: true dans init : app à part, hors de la connexion commune (éteint partout aujourd'hui).
  *   XlndrCompte.ouvrir();               // ouvre la fenêtre du compte
  *   XlndrCompte.aAcces('0.1.0');        // premium ET contenu sorti au plus tard dans la version figée de cette app
  *   XlndrCompte.etat();                 // { connecte, email, pseudo, premium, versions, themes, medailles }
@@ -21,9 +26,11 @@
   var API = window.XLNDR_COMPTE_API || 'https://compte.xlndrlab.online'; // surcharge réservée aux tests
   var CLE = 'xlndr_compte_v1';
   var PASSE = API + '/passe/';
+  var SORTIE = 'xlndr_compte_sortie'; // déconnexion demandée ici, pas encore confirmée par le Passe
   // Retour du Passe : l'adresse finit par #xc=<jeton>. On l'enlève tout de suite de l'adresse et de l'historique.
   var jetonPasse = null;
   try {
+    if (location.hash === '#xc=sorti') localStorage.removeItem(SORTIE); // le Passe confirme qu'il est déconnecté
     var mh = /^#xc=([A-Za-z0-9._-]{20,2000})&s=([A-Za-z0-9]{16,64})$/.exec(location.hash || '');
     if (/^#xc=/.test(location.hash || '')) history.replaceState(history.state, '', location.pathname + location.search);
     // Le jeton n'est gardé que s'il répond à une demande partie d'ici (anti « connexion forcée » au compte d'un autre).
@@ -46,18 +53,59 @@
   function natif() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
   function surPasse() { try { return location.origin === API; } catch (e) { return false; } }
   function passePossible() { return !natif() && !surPasse() && !horsScopeIOS(); }
-  function passe() {
+  function passe(auto) {
     var a = new Uint8Array(16), s = ''; crypto.getRandomValues(a);
     for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
     try { sessionStorage.setItem('xc_passe', s); if (sessionStorage.getItem('xc_passe') !== s) return false; } catch (e) { return false; }
-    location.href = PASSE + '?retour=' + encodeURIComponent(location.origin + location.pathname + location.search) + '&s=' + s;
+    location.href = PASSE + '?retour=' + ici() + '&s=' + s + (sortieEnAttente() ? '&sortir=1' : '') + (auto === true ? '&auto=1' : '');
+  }
+  function ici() { return encodeURIComponent(location.origin + location.pathname + location.search); }
+  function sortieEnAttente() {
+    try {
+      var t = lireTemoin();
+      if (t && t.connecte) localStorage.removeItem(SORTIE); // reconnexion faite depuis, ailleurs : ne pas la défaire
+      return localStorage.getItem(SORTIE) === '1';
+    } catch (e) { return false; }
+  }
+  // Déconnexion : le jeton de l'app, puis la session du Passe (autre adresse : seul le Passe peut l'effacer).
+  // Hors ligne, la demande est gardée et part avec la prochaine connexion (&sortir=1).
+  function deconnecter() {
+    ecrire(null); poserTemoin(false, Date.now());
+    if (!passePossible()) { vueEmail(); return; }
+    try { localStorage.setItem(SORTIE, '1'); } catch (e) {}
+    if (navigator.onLine === false) { vueEmail('Pas de réseau : le Passe sera déconnecté à ta prochaine connexion.'); return; }
+    vider('Déconnexion…');
+    location.href = PASSE + '?sortir=1&retour=' + ici();
+  }
+  // Vrai si le jeton utilisé pour une requête n'est plus celui gardé (déconnexion pendant l'attente, ici ou dans un autre onglet).
+  function perime(j) { return !donnees || donnees.token !== j || !lire(); }
+  /* ---------- Témoin commun aux adresses *.xlndrlab.online ---------- */
+  // Une app à isoler du reste du lab (init({ isole: true })) ignore le témoin : connexion à part, comme avant.
+  function lireTemoin() {
+    if (cfg.isole) return null;
+    try { var m = /(?:^|; )xl_etat=([01])\.(\d{1,15})/.exec(document.cookie || ''); return m ? { connecte: m[1] === '1', sortie: Number(m[2]) } : null; } catch (e) { return null; }
+  }
+  function poserTemoin(connecte, sortie) {
+    if (cfg.isole) return;
+    try {
+      if (!/(^|\.)xlndrlab\.online$/.test(location.hostname)) return;
+      var t = lireTemoin();
+      if (sortie === undefined) sortie = t ? t.sortie : 0;
+      document.cookie = 'xl_etat=' + (connecte ? '1' : '0') + '.' + sortie + '; Domain=xlndrlab.online; Path=/; Max-Age=34560000; Secure; SameSite=Lax';
+    } catch (e) {}
+  }
+  // Déconnexion faite ailleurs après la connexion d'ici : on oublie le jeton.
+  function suivreSortie() {
+    var t = lireTemoin();
+    if (t) poserTemoin(t.connecte, t.sortie);
+    if (donnees && t && t.sortie > (donnees.depuis || 0)) ecrire(null);
   }
   var cfg = { app: '', nom: 'cette app', onChange: null, legal: 'legal.html#compte' };
   var donnees = lire();
   var ecouteurs = [];
 
   function lire() { try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (e) { return null; } }
-  function ecrire(d) { donnees = d; try { if (d) localStorage.setItem(CLE, JSON.stringify(d)); else localStorage.removeItem(CLE); } catch (e) {} prevenir(); }
+  function ecrire(d) { if (d && !d.depuis) d.depuis = (donnees && donnees.depuis) || Date.now(); donnees = d; try { if (d) { localStorage.setItem(CLE, JSON.stringify(d)); localStorage.removeItem(SORTIE); } else localStorage.removeItem(CLE); } catch (e) {} prevenir(); }
   function prevenir() { var e = etat(); if (cfg.onChange) try { cfg.onChange(e); } catch (x) {} ecouteurs.forEach(function (f) { try { f(e); } catch (x) {} }); }
 
   function cmp(a, b) {
@@ -103,9 +151,14 @@
 
   // Au démarrage : on rafraîchit le compte (premium donné entre-temps…). Hors ligne : on garde la copie.
   function rafraichir() {
+    suivreSortie();
     if (!donnees || !donnees.token) return Promise.resolve(etat());
-    return appel('POST', '/api/collections/users/auth-refresh', null, donnees.token).then(function (r) {
-      if (r.status === 200 && r.json) ecrire({ token: r.json.token, record: r.json.record });
+    var jeton = donnees.token;
+    return appel('POST', '/api/collections/users/auth-refresh', null, jeton).then(function (r) {
+      if (perime(jeton)) return etat();
+      suivreSortie();
+      if (perime(jeton)) return etat();
+      if (r.status === 200 && r.json) { ecrire({ token: r.json.token, record: r.json.record }); poserTemoin(true); }
       else if (r.status === 401 || r.status === 404) ecrire(null); // compte supprimé ou session expirée
       return etat();
     }, function () { return etat(); });
@@ -145,7 +198,7 @@
     document.body.appendChild(fond);
     if (etat().connecte) { vueCompte(); rafraichir().then(function () { if (fond && fond.parentNode && etat().connecte) vueCompte(); }); }
     else if (passePossible() && navigator.onLine !== false && passe() !== false) { vider('Connexion…'); boite.appendChild(el('p', { texte: 'On passe par le Passe xlndr : une seule connexion pour toutes les apps xlndr lab.' })); }
-    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '');
+    else vueEmail(navigator.onLine === false ? 'Pas de réseau. Réessaie quand tu as du réseau.' : '', navigator.onLine !== false);
   }
   function fermer() { if (fond && fond.parentNode) fond.parentNode.removeChild(fond); if (ouvreur && ouvreur.focus) try { ouvreur.focus(); } catch (e) {} }
   function vider(titre) {
@@ -154,7 +207,7 @@
     boite.appendChild(h); setTimeout(function () { try { h.focus(); } catch (e) {} }, 30);
   }
 
-  function vueEmail(erreur) {
+  function vueEmail(erreur, sansPasse) {
     vider('Ton compte xlndr lab');
     boite.appendChild(el('p', { texte: 'Facultatif : ' + cfg.nom + ' marche très bien sans. Le compte garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab, sur tous tes appareils.' }));
     boite.appendChild(el('p', { classe: 'xc-petit' }, [
@@ -162,7 +215,17 @@
       el('a', { href: cfg.legal, target: '_blank', rel: 'noopener', texte: 'Détails' })
     ]));
     if (passePossible()) {
-      boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', passe));
+      if (!cfg.isole && !sansPasse) {
+        boite.appendChild(el('p', { classe: 'xc-err', role: 'alert', texte: erreur || '' }));
+        boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', function () {
+          if (navigator.onLine === false) vueEmail('Pas de réseau. Réessaie quand tu as du réseau.');
+          else if (passe() === false) vueEmail('', true); // Passe impossible dans ce navigateur : code ici
+        }));
+        boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Un seul code pour toutes les apps xlndr lab.' }));
+        boite.appendChild(bouton('Plus tard', 'xc-sec', fermer));
+        return;
+      }
+      boite.appendChild(bouton('Se connecter avec le Passe xlndr', '', function () { passe(); }));
       boite.appendChild(el('p', { classe: 'xc-petit', texte: 'Déjà connecté·e à xlndr lab (page liens, autre app) ? Un appui suffit, sans nouveau code. Sinon, ou avec un code ici :' }));
     }
     var f = el('form');
@@ -200,7 +263,7 @@
       if (c.length !== 6) { err.textContent = 'Le code a 6 chiffres.'; return; }
       go.disabled = true; go.textContent = 'Connexion…'; err.textContent = '';
       appel('POST', '/api/collections/users/auth-with-otp', { otpId: otpId, password: c }).then(function (r) {
-        if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record }); vueCompte('Bienvenue ! Tu es connecté·e.'); }
+        if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record, depuis: Date.now() }); poserTemoin(true); vueCompte('Bienvenue ! Tu es connecté·e.'); }
         else { go.disabled = false; go.textContent = 'Me connecter'; err.textContent = messageErreur(r); }
       }, function () { go.disabled = false; go.textContent = 'Me connecter'; err.textContent = messageErreur(null); });
     };
@@ -230,8 +293,10 @@
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var p = i.value.replace(/[<>]/g, '').trim().slice(0, 24);
-      appel('PATCH', '/api/collections/users/records/' + donnees.record.id, { pseudo: p }, donnees.token).then(function (r) {
-        if (r.status === 200) { ecrire({ token: donnees.token, record: r.json }); msg.textContent = 'Pseudo enregistré.'; }
+      var jeton = donnees.token;
+      appel('PATCH', '/api/collections/users/records/' + donnees.record.id, { pseudo: p }, jeton).then(function (r) {
+        if (perime(jeton)) return;
+        if (r.status === 200) { ecrire({ token: jeton, record: r.json }); msg.textContent = 'Pseudo enregistré.'; }
         else msg.textContent = messageErreur(r);
       }, function () { msg.textContent = messageErreur(null); });
     };
@@ -242,7 +307,10 @@
     d.appendChild(el('pre', { texte: JSON.stringify(vue, null, 2) }));
     boite.appendChild(d);
     boite.appendChild(bouton('Fermer', '', fermer));
-    boite.appendChild(bouton('Me déconnecter de cet appareil', 'xc-sec', function () { ecrire(null); vueEmail(); }));
+    boite.appendChild(bouton('Me déconnecter de cet appareil', 'xc-sec', deconnecter));
+    boite.appendChild(el('p', { classe: 'xc-petit', texte: natif() || horsScopeIOS()
+      ? 'Déconnecte cette application seulement.'
+      : 'Te déconnecte de tout xlndr lab dans ce navigateur.' }));
     var sup = bouton('Supprimer mon compte', 'xc-rouge', function () { vueSuppression(); });
     boite.appendChild(sup);
   }
@@ -255,24 +323,38 @@
     boite.appendChild(bouton('Oui, tout effacer', 'xc-rouge', function () {
       this.disabled = true;
       appel('DELETE', '/api/collections/users/records/' + donnees.record.id, null, donnees.token).then(function (r) {
-        if (r.status === 204 || r.status === 404) { ecrire(null); vider('Compte supprimé'); boite.appendChild(el('p', { texte: 'C’est fait : toutes tes données de compte sont effacées.' })); boite.appendChild(bouton('Fermer', '', fermer)); }
+        if (r.status === 204 || r.status === 404) { ecrire(null); poserTemoin(false, Date.now()); vider('Compte supprimé'); boite.appendChild(el('p', { texte: 'C’est fait : toutes tes données de compte sont effacées.' })); boite.appendChild(bouton('Fermer', '', fermer)); }
         else err.textContent = messageErreur(r);
       }, function () { err.textContent = messageErreur(null); });
     }));
     boite.appendChild(bouton('Non, garder mon compte', 'xc-sec', function () { vueCompte(); }));
   }
 
+  // Au retour sur un onglet resté ouvert : une déconnexion faite ailleurs s'applique.
+  try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') suivreSortie(); }); } catch (e) {}
+
   window.XlndrCompte = {
     init: function (o) {
-      cfg.app = o.app; cfg.nom = o.nom || o.app; cfg.onChange = o.onChange || null; if (o.legal) cfg.legal = o.legal;
+      cfg.app = o.app; cfg.nom = o.nom || o.app; cfg.onChange = o.onChange || null; cfg.isole = o.isole === true; if (o.legal) cfg.legal = o.legal;
       if (o.accent) document.documentElement.style.setProperty('--xc-accent', o.accent);
+      suivreSortie();
       prevenir();
+      var temoin = lireTemoin(), dejaTente = true;
+      try { dejaTente = !!temoin && sessionStorage.getItem('xc_auto') === String(temoin.sortie); } catch (e) {}
       if (jetonPasse) { // jeton apporté par le Passe : on le vérifie auprès du serveur avant de le garder
         var j = jetonPasse; jetonPasse = null;
         appel('POST', '/api/collections/users/auth-refresh', null, j).then(function (r) {
-          if (r.status === 200 && r.json && r.json.token) ecrire({ token: r.json.token, record: r.json.record });
+          if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record, depuis: Date.now() }); poserTemoin(true); }
         }, function () {});
       } else if (autoPasse && !etat().connecte && passePossible() && navigator.onLine !== false) { autoPasse = false; passe(); }
+      // Connecté·e ailleurs sur xlndr lab : on passe par le Passe sans rien demander (une fois par onglet entre deux déconnexions, jamais en boucle).
+      else if (!etat().connecte && temoin && temoin.connecte && !dejaTente && passePossible() && navigator.onLine !== false) {
+        // Seulement si le serveur répond : sinon l'app resterait bloquée sur une page d'erreur au lieu de s'ouvrir.
+        appel('GET', '/sante').then(function (r) {
+          if (r.status !== 200 || etat().connecte) return;
+          try { sessionStorage.setItem('xc_auto', String(temoin.sortie)); passe(true); } catch (e) {}
+        }, function () {});
+      }
       else if (navigator.onLine !== false) rafraichir();
       return etat();
     },
@@ -285,12 +367,20 @@
     // Le jeton n'est remis qu'après un rafraîchissement réussi (200) : jamais un jeton expiré ou non vérifié.
     jetonPourPasse: function () {
       if (!surPasse() || !donnees || !donnees.token) return Promise.resolve(null);
-      return appel('POST', '/api/collections/users/auth-refresh', null, donnees.token).then(function (r) {
-        if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record }); return r.json.token; }
+      var jeton = donnees.token;
+      return appel('POST', '/api/collections/users/auth-refresh', null, jeton).then(function (r) {
+        if (perime(jeton)) return null;
+        suivreSortie();
+        if (perime(jeton)) return null;
+        if (r.status === 200 && r.json && r.json.token) { ecrire({ token: r.json.token, record: r.json.record }); poserTemoin(true); return r.json.token; }
         if (r.status === 401 || r.status === 404) ecrire(null);
         return null;
       }, function () { return null; });
     },
+    // Réservé à la page du Passe : une app demande la déconnexion.
+    oublier: function () { if (surPasse()) { ecrire(null); poserTemoin(false, Date.now()); } },
+    // Réservé à la page du Passe : personne n'y est connecté, les apps n'ont plus à y passer seules.
+    pasConnecte: function () { if (surPasse()) poserTemoin(false); },
     ouvrir: ouvrir, fermer: fermer, etat: etat, aAcces: aAcces, rafraichir: rafraichir,
     surChangement: function (f) { ecouteurs.push(f); },
     _cmp: cmp

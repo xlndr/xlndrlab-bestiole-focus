@@ -27,3 +27,46 @@ test('premium pris avant la sortie de l’app : rien d’acquis dans cette app',
   const C = charger(rec({ premium: true, premium_versions: { autre: '1.0.0' } })); C.init({ app: 'demo' });
   assert.strictEqual(C.aAcces('0.1.0'), false);
 });
+
+/* Connexion et déconnexion communes (témoin xl_etat). */
+function monde(hote) {
+  const etat = { cookie: '', allees: [], stock: new Map(), session: new Map() };
+  function ouvrir(stockage, session, options) {
+    const window = {}; const location = { hostname: hote, origin: 'https://' + hote, pathname: '/', search: '', hash: '' };
+    Object.defineProperty(location, 'href', { set: u => etat.allees.push(u), get: () => location.origin + '/' });
+    const boite = m => ({ getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) });
+    const document = { documentElement: { style: { setProperty() {} } }, addEventListener() {} };
+    Object.defineProperty(document, 'cookie', { get: () => etat.cookie, set: v => { etat.cookie = v.split(';')[0]; } });
+    const ctx = vm.createContext({ window, document, location, navigator: { onLine: true }, localStorage: boite(stockage), sessionStorage: boite(session),
+      history: { replaceState() {} }, URLSearchParams, crypto: require('node:crypto').webcrypto, fetch: () => Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }), setTimeout: () => 0, clearTimeout });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'www', 'xlndr-compte.js'), 'utf8'), ctx);
+    window.XlndrCompte.init(Object.assign({ app: 'demo' }, options));
+    return window.XlndrCompte;
+  }
+  return { etat, ouvrir };
+}
+const stock = depuis => new Map([['xlndr_compte_v1', JSON.stringify({ token: 't', depuis, record: { id: 'x', email: 'a@b.fr' } })]]);
+test('connecté·e ailleurs : passage automatique par le Passe, une seule fois', async () => {
+  const m = monde('gourde-pixel.xlndrlab.online'); m.etat.cookie = 'xl_etat=1.0'; const s = new Map(), t = new Map();
+  const tic = () => new Promise(r => setImmediate(r));
+  m.ouvrir(s, t); await tic(); await tic(); m.ouvrir(s, t); await tic(); await tic();
+  assert.strictEqual(m.etat.allees.length, 1); assert.match(m.etat.allees[0], /\/passe\/\?retour=.*&auto=1$/);
+});
+test('déconnecté·e ailleurs : le jeton plus ancien est oublié, un plus récent est gardé', () => {
+  const m = monde('gourde-pixel.xlndrlab.online'); m.etat.cookie = 'xl_etat=0.2000';
+  const vieux = stock(1000); assert.strictEqual(m.ouvrir(vieux, new Map()).etat().connecte, false); assert.strictEqual(vieux.has('xlndr_compte_v1'), false);
+  assert.strictEqual(m.ouvrir(stock(3000), new Map()).etat().connecte, true);
+  assert.strictEqual(m.etat.allees.length, 0);
+});
+test('sans témoin (effacé, autre domaine) : rien ne change', () => {
+  const m = monde('gourde-pixel.xlndrlab.online');
+  assert.strictEqual(m.ouvrir(stock(1000), new Map()).etat().connecte, true);
+  assert.strictEqual(m.ouvrir(new Map(), new Map()).etat().connecte, false);
+  assert.strictEqual(m.etat.allees.length, 0);
+});
+test('app isolée (isole: true) : ni passage automatique ni déconnexion venue d’ailleurs', () => {
+  const m = monde('gourde-pixel.xlndrlab.online'); m.etat.cookie = 'xl_etat=1.0';
+  m.ouvrir(new Map(), new Map(), { isole: true }); assert.strictEqual(m.etat.allees.length, 0);
+  m.etat.cookie = 'xl_etat=0.2000';
+  assert.strictEqual(m.ouvrir(stock(1000), new Map(), { isole: true }).etat().connecte, true);
+});
