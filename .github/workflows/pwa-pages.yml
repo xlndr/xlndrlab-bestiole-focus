@@ -90,7 +90,10 @@ jobs:
         id: deja
         if: github.ref == 'refs/heads/main'
         run: |
-          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "oui=true" >> "$GITHUB_OUTPUT"; fi
+          TAGS=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref' | sed 's|^refs/tags/||')
+          HAUTE=$(printf '%s\n%s\n' "$TAGS" "$TAG" | sort -V | tail -1)
+          # déjà taguée, ou une version plus haute est passée entre-temps : ne pas redescendre
+          if printf '%s\n' "$TAGS" | grep -qx "$TAG" || [ "$HAUTE" != "$TAG" ]; then echo "oui=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/configure-pages@v5
         if: steps.deja.outputs.oui != 'true'
       - id: d
