@@ -1,7 +1,9 @@
 # xlndr lab · modèle CI « type A/B front » : PWA statique publiée sur GitHub Pages (v0)
 # Copier dans .github/workflows/pwa-pages.yml, puis régler les 3 variables ci-dessous.
 # - PR et main : contrôle des secrets, tests, contrôle PWA, test navigateur, artefact de préprod.
-# - Tag vX.Y.Z (ou lancement manuel sur un tag) : publication en prod (accord du pilote demandé AVANT de pousser le tag).
+# - Fusion dans main d'une version pas encore taguée (VERSION du service worker) : publication en prod, puis
+#   release et tag vX.Y.Z créés automatiquement. La fusion vaut mise en prod : accord du pilote demandé AVANT.
+# - Tag vX.Y.Z poussé à la main (ou lancement manuel sur un tag) : publication en prod, comme avant.
 # Domaine perso : à régler une fois dans Settings > Pages > Custom domain (le fichier CNAME est ignoré par Actions).
 name: PWA (Pages)
 on:
@@ -18,6 +20,9 @@ permissions: { contents: read }
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      nouvelle: ${{ steps.version.outputs.nouvelle }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }                  # tout l'historique, pour la recherche de secrets
@@ -41,6 +46,18 @@ jobs:
             fi
           fi
           ! grep -rIl --exclude-dir=node_modules -E 'xlndr\.github\.io' "$APP_DIR" || { echo "Adresse github.io en dur : utiliser des chemins relatifs"; exit 1; }
+      - name: Version à publier (main seulement)
+        id: version
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -e
+          V=$(sed -nE "s/^const VERSION *= *'[^']*-([0-9]+\.[0-9]+\.[0-9]+)'.*/\1/p" "$SW_FILE")
+          test -n "$V" || { echo "Version introuvable dans $SW_FILE"; exit 1; }
+          DERNIERE=$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -1)
+          HAUTE=$(printf '%s\n%s\n' "$DERNIERE" "$V" | sort -V | tail -1)
+          if [ "$V" != "$DERNIERE" ] && [ "$HAUTE" = "$V" ]; then N=true; else N=false; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "nouvelle=$N" >> "$GITHUB_OUTPUT"
+          echo "Version $V, dernière publiée ${DERNIERE:-aucune}, à publier : $N"
       - name: Test navigateur (accueil sans erreur)
         run: |
           npm i --no-save --no-package-lock playwright@1 http-server@14 >/dev/null
@@ -59,16 +76,31 @@ jobs:
 
   prod:
     needs: verifier
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || needs.verifier.outputs.nouvelle == 'true'
     runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
+    permissions: { contents: write, pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ env.APP_URL }}' }   # dépôt public : ajouter « Required reviewers = xlndr » pour un clic d'accord
     concurrency: { group: pages, cancel-in-progress: false }
+    env:
+      TAG: v${{ needs.verifier.outputs.version }}
+      GH_TOKEN: ${{ github.token }}               # jeton temporaire fourni par GitHub, aucun secret à créer
+      GH_REPO: ${{ github.repository }}
     steps:
+      - name: Déjà publiée entre-temps ?
+        id: deja
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "oui=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/configure-pages@v5
+        if: steps.deja.outputs.oui != 'true'
       - id: d
+        if: steps.deja.outputs.oui != 'true'
         uses: actions/deploy-pages@v4
+      - name: Créer la release et le tag
+        if: github.ref == 'refs/heads/main' && steps.deja.outputs.oui != 'true'
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
       - name: Vérifier l'adresse publique
+        if: steps.deja.outputs.oui != 'true'
         run: |
           for i in 1 2 3 4 5 6; do
             c=$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL") && [ "$c" = 200 ] && { echo "En ligne : $APP_URL"; exit 0; }
