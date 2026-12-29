@@ -2,9 +2,9 @@
  "format": "xlndr-collecte/v1",
  "app": "bestiole-focus",
  "nom": "Bestiole Focus",
- "version": 1,
+ "version": 3,
  "envoi_auto_n1": true,
- "note": "Niveau 1 seulement, activé avec l'accord du pilote le 22/12/2026 (T-224).",
+ "note": "Copie serveur du kit/collecte.json de l'app. Niveau 1 seulement, activé avec l'accord du pilote le 22/12/2026 (T-224). Seuil d'affichage bêta : 3.",
  "donnees": [
   {
    "cle": "ouvertures",

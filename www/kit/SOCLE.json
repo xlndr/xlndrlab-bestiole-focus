@@ -1,0 +1,193 @@
+{
+ "format": "xlndr-socle-pose/v1",
+ "version": "1.16.1",
+ "fichiers": {
+  "kit/VERSION": "1f930dd1f133c1f97a94fe3acb8db34372cf4c01ffdb2b3ff4ca72f9494121e9",
+  "kit/LISEZMOI.md": "853d114faabe7261845746909ca7cc34f3ae08b0f0242c0f91f4b53fc10e1895",
+  "kit/legal.css": "563a7957f5d5c14ea3c4318c05de98bd0d3806650784fa0c77e3dd064b112c04",
+  "kit/outils/index-themes.js": "dab9bd170397ff5a81c59d0319891a02f5313b63cb7607a8839f10abdf6bd99a",
+  "kit/outils/droits.js": "33c124102d8a3f8bb5f16ba03d2609a1d2267038f4f1b0f122e0a81789741e71",
+  "kit/outils/heritage.js": "62b370835cffdcdd6f99a546fb7d1307f734cc8aff8ad9fd488d331a1db17824",
+  "kit/outils/voie.js": "e48847479d782130e2308b884d281b4e8939bf310e8039438a137206c1073a3b",
+  "kit/themes/noel/theme.json": "59e7151b207b60f3864f680500ef8d962f696b060c9a443654ef9cb3d2163f59",
+  "kit/themes/noel/theme.css": "d2f709ef4e2cd20beb9ba429d8a65d263763676e1cbc4a8c7d19a11f0f532391",
+  "kit/themes/pastel/theme.json": "9c42a7a8fc84cadef742ae40b3a55e4d969a0ccbf2455c58998578965362ac62",
+  "kit/themes/pastel/theme.css": "ada34951e351e7537570c095e310768f9b2ece9ae9893342f2d596883ec8e5bc",
+  "kit/themes/game-boy/theme.json": "2d28ac2864202a1256e62ac15b9d8bfbf8891565ca99fa26ea8286ba96bea765",
+  "kit/themes/game-boy/theme.css": "cda38630d1433224147e5980675dc955ef071c037ce32fd9b392c2318d6fef85",
+  "kit/modules/saison.js": "85a32f66dafcb0a68f3562163a65ef3487cf0b0a99a0c6944e10e75aa062b83a",
+  "kit/xlndr-kit.js": "833950614161d1906d67441776f03879b173ff96cb234ca982fa20c653299002",
+  "xlndr-compte.js": "772f9f6580c1fc37cf808133b6339558a117b82d3998f9dd74654557abad40b1",
+  "kit/modules/droits-calcul.js": "b21f5e9397df972ee499e1de6701f8f1cdf6dea34583e3124d99d54c91ee99a6",
+  "kit/modules/xlndr-droits.js": "d65e65043ba2ede06492489ee0365c26c2eefd9a17a592404f7b81f548b1662c",
+  "kit/modules/xlndr-labo.js": "9ba8478e97dfd18b403e498541aa5e36c6d26b35b52d2eaae86a79e8a0c41643",
+  "kit/modules/xlndr-consent.js": "aa211432ff913dd2a78723888893264bd7f4ea1f113f15826b4e45cb2afec7d0",
+  "kit/modules/xlndr-install.js": "de43ff9e3c84071dd1be989268c24c307b1dc8fa89ae18bc9b3931fd07d6fdcf",
+  "kit/modules/xlndr-signal.js": "af685eccbe939e84669ee28677331cca38c628678f9cb1c513edf466a683c846",
+  "kit/modules/xlndr-socle.js": "b68877920ddc2f5445002c0b2997bb0d5fe7eb571ea6726b2ab9d2b0c693210c",
+  "kit/sw-socle.js": "ee1b9b04227504919769011253fc1233d675e4e10d695119d16e6547c149c512",
+  "kit/modules/xlndr-son.js": "fdc19d37b2ffe01fdbe27561fd48cad4b9e06a5a97ff82e738f829879f34a649"
+ },
+ "pieces": {
+  "themes": {
+   "nom": "Thèmes et saison",
+   "local": true,
+   "fichiers": [
+    "kit/modules/saison.js",
+    "kit/xlndr-kit.js"
+   ],
+   "ancre": "XK.ouvrirSelecteur(|data-xs=\"themes\"",
+   "option": false,
+   "posee": true
+  },
+  "compte": {
+   "nom": "Compte xlndr lab",
+   "local": true,
+   "fichiers": [
+    "xlndr-compte.js"
+   ],
+   "ancre": "XlndrCompte.ouvrir(|data-xs=\"compte\"",
+   "option": false,
+   "posee": true
+  },
+  "droits": {
+   "nom": "Droits et pixous",
+   "local": true,
+   "fichiers": [
+    "kit/modules/droits-calcul.js",
+    "kit/modules/xlndr-droits.js"
+   ],
+   "genere": [
+    "kit/droits.js"
+   ],
+   "ancre": "XlndrPixous.possede(|xlndr-socle.js",
+   "option": false,
+   "posee": true
+  },
+  "mesure": {
+   "nom": "Mesure anonyme (niveau 1)",
+   "fichiers": [
+    "kit/modules/xlndr-labo.js"
+   ],
+   "ancre": "XlndrLabo.compter(",
+   "option": false,
+   "posee": true
+  },
+  "consentement": {
+   "nom": "Consentement",
+   "fichiers": [
+    "kit/modules/xlndr-consent.js"
+   ],
+   "ancre": "XlndrConsent.ouvrir(|data-xs=\"choix\"",
+   "option": false,
+   "posee": true
+  },
+  "bandeau": {
+   "nom": "Bandeau « Mesure anonyme »",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-n1.js"
+   ],
+   "ancre": "data-xs=\"mesure\"|XlndrN1.ouvrir(",
+   "posee": false
+  },
+  "progression": {
+   "nom": "Progression gardée avec le compte",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-progression.js"
+   ],
+   "ancre": "XlndrProgression.suivre(",
+   "posee": false
+  },
+  "installation": {
+   "nom": "Installation sur iPhone",
+   "fichiers": [
+    "kit/modules/xlndr-install.js"
+   ],
+   "ancre": "",
+   "option": false,
+   "posee": true
+  },
+  "boutique": {
+   "nom": "Boutique",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-boutique.js"
+   ],
+   "ancre": "data-xs=\"boutique\"|XlndrBoutique.ouvrir(",
+   "posee": false
+  },
+  "nouveautes": {
+   "nom": "Quoi de neuf",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-nouveautes.js"
+   ],
+   "genere": [
+    "kit/nouveautes.js"
+   ],
+   "ancre": "data-xs=\"nouveautes\"|XlndrNouveautes.ouvrir(",
+   "posee": false
+  },
+  "signalement": {
+   "nom": "Signalement iPhone",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-signal.js"
+   ],
+   "ancre": "data-xs=\"signaler\"|XlndrSignal.ouvrir(",
+   "posee": true
+  },
+  "branchement": {
+   "nom": "Branchement automatique",
+   "fichiers": [
+    "kit/modules/xlndr-socle.js"
+   ],
+   "ancre": "",
+   "option": false,
+   "posee": true
+  },
+  "hors-ligne": {
+   "nom": "Hors ligne",
+   "fichiers": [
+    "kit/sw-socle.js"
+   ],
+   "ancre": "",
+   "option": false,
+   "posee": true
+  },
+  "son": {
+   "nom": "Musique et bouton son",
+   "option": true,
+   "fichiers": [
+    "kit/modules/xlndr-son.js"
+   ],
+   "ancre": "",
+   "posee": true
+  }
+ },
+ "balises": "<script src=\"kit/modules/saison.js?v=85a32f66\"></script>\n<script src=\"kit/xlndr-kit.js?v=83395061\" data-app=\"bestiole-focus\" data-theme=\"bestiole-focus\"></script>\n<script src=\"xlndr-compte.js?v=772f9f65\" defer></script>\n<script src=\"kit/droits.js?v=a359fa80\" defer></script>\n<script src=\"kit/modules/droits-calcul.js?v=b21f5e93\" defer></script>\n<script src=\"kit/modules/xlndr-droits.js?v=d65e6504\" defer></script>\n<script src=\"kit/modules/xlndr-labo.js?v=9ba8478e\" data-app=\"bestiole-focus\" defer></script>\n<script src=\"kit/modules/xlndr-consent.js?v=aa211432\" data-app=\"bestiole-focus\" data-v=\"1\" defer></script>\n<script src=\"kit/modules/xlndr-install.js?v=de43ff9e\" data-app=\"bestiole-focus\" defer></script>\n<script src=\"kit/modules/xlndr-signal.js?v=af685ecc\" data-app=\"bestiole-focus\" defer></script>\n<script src=\"kit/modules/xlndr-son.js?v=fdc19d37\" data-piste=\"cocon\" data-bouton=\"#btnSon\" defer></script>\n<script src=\"kit/modules/xlndr-socle.js?v=b6887792\" data-app=\"bestiole-focus\" data-nom=\"Bestiole Focus\" data-accent=\"#9be37a\" defer></script>",
+ "legal": "<h2 id=\"compte\">Compte xlndr lab (facultatif)</h2>\n<p>Tu peux créer un compte xlndr lab, commun à toutes les apps xlndr lab. Il est <b>facultatif</b> : Bestiole Focus marche entièrement sans.</p>\n<ul>\n<li><b>À quoi il sert</b> : garder ton premium, tes thèmes, tes médailles et ta progression dans toutes les apps xlndr lab et sur tous tes appareils. Pendant le test, rien n'est vendu : le premium est offert à la main. Règle du premium : il donne, à vie, tout ce qui existait dans chaque app au moment où tu l'as reçu ; la version de chaque app est notée ce jour-là.</li>\n<li><b>Ce qu'on garde</b> : ton adresse email, un pseudo si tu en choisis un, ton premium (oui ou non, sa date et les versions notées), les avantages qu'on t'a offerts à la main (app, avantage, niveau et date), tes thèmes, tes médailles, ta progression dans les jeux qui la gardent (par exemple les fleurs gagnées à chaque niveau : ni date, ni durée de jeu), et le mois de ta dernière visite. Rien d'autre : pas de nom, pas de date de naissance, pas d'adresse IP, rien d'autre de tes parties (elles restent sur ton téléphone).</li>\n<li><b>Jetons</b> : les jetons sont la monnaie des apps xlndr lab. Si tu as un compte, on garde sur notre serveur ton solde de jetons, l'historique des jetons reçus et dépensés (montant, date, app et objet concernés) et ce que tu as débloqué, pour te les rendre sur tous tes appareils. Ton appareil en garde une copie (solde, objets débloqués et avantages offerts) pour marcher hors ligne ; elle s'efface quand tu te déconnectes. Les jetons sont offerts pendant la bêta : ils ne s'achètent pas, n'ont pas de valeur en argent, ne se revendent pas et ne s'échangent pas entre personnes. Tu vois tout dans l'app (bouton jetons → « Mes jetons »). Supprimer ton compte efface aussitôt solde, historique et objets débloqués.</li>\n<li><b>Connexion</b> : par un code à 6 chiffres envoyé à ton email, valable 10 minutes. Pas de mot de passe. Ton appareil garde un jeton de connexion (stockage local, pas un cookie publicitaire) pour rester connecté 90 jours ; il se renouvelle quand tu ouvres l'app. Si tu te connectes, un petit cookie commun aux adresses *.xlndrlab.online (<code>xl_etat</code>) note seulement « connecté·e ou non » et la date de ta dernière déconnexion, pour que la connexion et la déconnexion valent dans toutes nos apps. Il ne contient ni jeton, ni email, ni identifiant, et ne sert à aucune mesure.</li>\n<li><b>Passe xlndr</b> : si tu choisis « Se connecter avec le Passe xlndr », l'app t'envoie sur compte.xlndrlab.online/passe/, qui lui renvoie ton jeton de connexion dans l'adresse de retour (partie après #, jamais envoyée à un serveur). L'app l'efface aussitôt. Seules nos apps peuvent le recevoir. Rien de plus n'est gardé.</li>\n<li><b>Où</b> : sur notre serveur compte.xlndrlab.online, hébergé en Europe par OVH (France). L'email avec le code est envoyé par <b>Brevo</b> (Sendinblue SAS, France), notre prestataire d'envoi d'emails, qui ne s'en sert que pour cet envoi. Aucune publicité, aucun pisteur, rien n'est vendu ni partagé à d'autres.</li>\n<li><b>Pourquoi on a le droit</b> : le compte est un service que tu demandes (exécution du service, article 6.1.b du RGPD).</li>\n<li><b>Combien de temps</b> : tant que tu gardes ton compte. Un compte dont le code n'a jamais été validé est effacé sous 48 h. Un compte sans aucune visite pendant 2 ans est effacé.</li>\n<li><b>Tes droits</b> : dans l'app, « Compte » → « Voir mes données » et « Mes jetons » (accès), modifier ton pseudo (rectification), « Supprimer mon compte » (effacement immédiat et définitif, sur le serveur). Pour toute autre demande, écris-nous via <a href=\"https://ko-fi.com/xlndr\" target=\"_blank\" rel=\"noopener\">ko-fi.com/xlndr</a>. Tu peux aussi saisir la CNIL (cnil.fr).</li>\n<li><b>Âge</b> : si tu as moins de 15 ans, demande à un parent avant de créer un compte.</li>\n</ul>",
+ "extra": "<p><b>Pas un outil médical</b> : Bestiole focus est un jeu qui t'aide à poser ton téléphone. Il ne soigne ni ne diagnostique rien (troubles de l'attention, addiction aux écrans…) : si tu as un doute, parles-en à un·e professionnel·le de santé.</p>\n<p><b>Aucun achat réel</b> : cette version est un test. L'offre « Jardin à vie » ne peut pas être achetée : aucun paiement n'est demandé ni encaissé. Un clic sur l'offre sert seulement à mesurer, sur ton appareil, l'intérêt pour l'app et pour le prix affiché. Ce prix est tiré au hasard une fois par appareil parmi 1,99 €, 2,99 € et 3,99 €, pour tester la sensibilité au prix.</p>\n<p><b>Stockage sur ton téléphone</b> : tes séances (date au jour près, durée, réussie ou fanée, espèce), tes réglages (durée, tolérance, bestiole choisie), le prix testé, ton vote à la Porte mystère et le jour de ta dernière note restent dans la mémoire de ton navigateur. Pendant une séance seulement, l'heure de début reste sur ton appareil pour faire tourner le minuteur ; elle est effacée à la fin. Pendant une séance, l'app demande aussi à ton téléphone de garder l'écran allumé (si ton navigateur le permet) : rien n'est envoyé. Safari peut effacer ce stockage : sur iPhone, ajoute l'app à l'écran d'accueil.</p>\n<p><b>Le « Labo » sur ton appareil</b> : l'app garde sur ton téléphone quelques chiffres sur son usage (ouvertures, séances commencées, réussies ou fanées, nombre de sorties de l'app pendant une séance, notes, votes, clics sur l'offre), datés au jour près, sans heure. Tu peux le couper dans les Réglages : cela efface son journal, ton vote et ta note. Si tu appuies sur « Envoyer mes données », c'est toi qui choisis l'application et la personne à qui tu envoies ce résumé ; le moyen d'envoi (mail, messagerie) fait connaître ton adresse ou ton numéro à la personne qui le reçoit. Si tu l'envoies à xlndr : finalité améliorer l'app, base légale ton envoi volontaire, conservation 12 mois au plus.</p>\n<p><b>Faire un retour</b> : le bouton « Faire un retour » ouvre une page de xlndr lab (catalogue.xlndrlab.online/avis) où tu écris un avis anonyme. Le lien « Soutenir xlndr sur Ko-fi » ouvre le site Ko-fi, qui a ses propres règles ; un don ne débloque rien dans l'app.</p>\n<p><b>Crédits</b> : bestioles et pixel art originaux xlndr lab. Polices Pixelify Sans et Press Start 2P, licence SIL Open Font License 1.1.</p>\n<p><b>Refuser la mesure anonyme</b> : les totaux anonymes de la semaine (ouvertures, séances…) ne partent plus si tu coupes le « Labo » dans les Réglages. Ce choix est gardé, aussi après une mise à jour. Le bouton « Refuser » de la fenêtre « Tes données, ton choix » ne concerne pas ces totaux.</p>",
+ "autres": [
+  "Bingo famille",
+  "Bouton interdit",
+  "Caillou de compagnie",
+  "ChordBox",
+  "Compteur de petits riens",
+  "Courses à deux",
+  "Échéancier de poche",
+  "Excuse de poche",
+  "Feuille de score",
+  "Fleurs de Résistance",
+  "Gourde pixel",
+  "Page liens",
+  "Où c’est ?",
+  "Party Quest",
+  "Potachaz",
+  "Proutcast",
+  "Sac d’aventurier",
+  "Minuteur à thé"
+ ]
+}

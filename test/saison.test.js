@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const XS = require('../www/saison.js');
+const XS = require('../www/kit/modules/saison.js');
 const D = (y, m, d) => new Date(y, m - 1, d, 12);
 
 test('saison de Noël : du 1er au 26 décembre inclus', () => {

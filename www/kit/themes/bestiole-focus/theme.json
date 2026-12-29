@@ -1,0 +1,8 @@
+{
+  "id": "bestiole-focus",
+  "nom": "Bestiole focus",
+  "description": "Identité de Bestiole focus : nuit verte, pousse vert tendre, soleil jaune.",
+  "acces": "base",
+  "barre": "#1b2a1f",
+  "apercu": ["#1b2a1f", "#9be37a", "#ffd34e", "#ff7fa8"]
+}

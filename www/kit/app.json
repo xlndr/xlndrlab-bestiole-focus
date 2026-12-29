@@ -1,0 +1,38 @@
+{
+ "format": "xlndr-app/v1",
+ "app": "bestiole-focus",
+ "nom": "Bestiole Focus",
+ "version": "0.1.12",
+ "adresse": "bestiole-focus.xlndrlab.online",
+ "origines": [
+  "https://bestiole-focus.xlndrlab.online"
+ ],
+ "theme": "bestiole-focus",
+ "accent": "#9be37a",
+ "consentement": 1,
+ "legal": "modele",
+ "hebergeur": "github",
+ "options": [
+  "son",
+  "signalement"
+ ],
+ "son": {
+  "piste": "cocon",
+  "bouton": "#btnSon"
+ },
+ "exceptions": [],
+ "passe": {
+  "ordre": 3,
+  "nom": "Bestiole focus"
+ },
+ "lab": {
+  "url": "https://bestiole-focus.xlndrlab.online/",
+  "texte": "Lâche ton téléphone, ta bestiole pousse.",
+  "cat": [
+   "lifestyle",
+   "jeux"
+  ],
+  "util": "peu",
+  "icone": "img/bestiole-focus.png"
+ }
+}

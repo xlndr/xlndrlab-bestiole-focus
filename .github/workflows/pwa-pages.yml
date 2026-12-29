@@ -51,7 +51,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           set -e
-          V=$(sed -nE "s/^const VERSION *= *'[^']*-([0-9]+\.[0-9]+\.[0-9]+)'.*/\1/p" "$SW_FILE")
+          V=$(sed -nE "s/.*version:'([0-9]+\.[0-9]+\.[0-9]+)'.*/\1/p" "$SW_FILE" | head -1)
           test -n "$V" || { echo "Version introuvable dans $SW_FILE"; exit 1; }
           DERNIERE=$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -1)
           HAUTE=$(printf '%s\n%s\n' "$DERNIERE" "$V" | sort -V | tail -1)
@@ -70,6 +70,11 @@ jobs:
           const r=await p.goto('http://localhost:8080/');if(!r.ok())throw new Error('HTTP '+r.status());
           await p.waitForTimeout(1500);await b.close();if(e.length){console.error(e.join('\n'));process.exit(1)}console.log('Accueil OK')})()"
           SHOT_DIR=/tmp node test/smoke.cjs
+      - name: Test de migration (ancienne version 0.1.11 vers le socle, Chromium et WebKit)
+        run: |
+          npx playwright install --with-deps webkit >/dev/null
+          node test/migration.cjs
+          MOTEUR=webkit node test/migration.cjs
       - name: Préprod (site complet téléchargeable)
         uses: actions/upload-pages-artifact@v3
         with: { path: '${{ env.APP_DIR }}' }

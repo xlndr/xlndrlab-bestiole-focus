@@ -1,0 +1,72 @@
+{
+  "kit": "0.2.0",
+  "themes": [
+    {
+      "id": "bestiole-focus",
+      "nom": "Bestiole focus",
+      "description": "Identité de Bestiole focus : nuit verte, pousse vert tendre, soleil jaune.",
+      "acces": "base",
+      "barre": "#1b2a1f",
+      "apercu": [
+        "#1b2a1f",
+        "#9be37a",
+        "#ffd34e",
+        "#ff7fa8"
+      ]
+    },
+    {
+      "id": "game-boy",
+      "nom": "Vert de poche",
+      "description": "Quatre verts façon console de poche des années 90 (palette originale xlndr lab).",
+      "acces": "payant",
+      "prix": "0,99 €",
+      "barre": "#0f380f",
+      "apercu": [
+        "#0f380f",
+        "#306230",
+        "#8bac0f",
+        "#9bbc0f"
+      ]
+    },
+    {
+      "id": "noel",
+      "nom": "Noël",
+      "description": "Nuit d'hiver, rouge et or, guirlande et neige pixel. Offert, s'allume seul du 1er au 26 décembre.",
+      "acces": "offert",
+      "saison": {
+        "du": [
+          12,
+          1
+        ],
+        "au": [
+          12,
+          26
+        ]
+      },
+      "decor": "noel",
+      "barre": "#0f2433",
+      "neige": "#ffffff",
+      "apercu": [
+        "#0f2433",
+        "#e8394a",
+        "#ffd34e",
+        "#2f8f5b"
+      ],
+      "accessoire": "bonnet"
+    },
+    {
+      "id": "pastel",
+      "nom": "Pastel",
+      "description": "Fond crème, couleurs douces, pour jouer en plein jour.",
+      "acces": "payant",
+      "prix": "0,99 €",
+      "barre": "#f3e9ff",
+      "apercu": [
+        "#f3e9ff",
+        "#ff9cc7",
+        "#9fe0f5",
+        "#ffd98e"
+      ]
+    }
+  ]
+}
