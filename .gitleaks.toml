@@ -1,0 +1,7 @@
+# Règle par défaut + une seule exception : le faux jeton « jeton-de-test » du test de migration (serveur du compte simulé, aucune valeur réelle).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "faux jeton du test de migration"
+paths = ['''test/migration\.cjs''']
