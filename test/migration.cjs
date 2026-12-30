@@ -196,6 +196,37 @@ async function interrompu(nav, nomAppareil) {
   } finally { await ctx.close(); }
 }
 
+// Séance en cours au moment de la mise à jour : elle survit, et la fenêtre de consentement ne la gêne pas.
+async function seanceEnCours(nav, nomAppareil) {
+  const t = `[${MOTEUR} · ${nomAppareil}] séance en cours pendant la mise à jour`;
+  etatServeur.racine = ANCIEN; etatServeur.panne = []; etatServeur.coupe = false;
+  const { ctx, p, errs } = await ouvrir(nav, nomAppareil, {});
+  try {
+    await remplirAncienne(p, {});
+    await onglet(p, 'FOCUS'); await p.click('#go'); await wait(500); // l'ancienne version plante une bestiole
+    const avant = await p.evaluate(() => JSON.parse(localStorage.getItem('bf_v1')));
+    assert.ok(avant.run && avant.run.start, t + ' : une séance tourne bien avant la mise à jour');
+    assert.ok(!(await marque(p)), t + ' : on part bien de l’ancienne version');
+    etatServeur.racine = NOUVEAU;
+    await attendreNouvelle(p); await attendreCache(p, /^xs:bestiole-focus:0\.1\.12/);
+    // la fenêtre de consentement est affichée, la séance tourne derrière sans être touchée
+    const apres = await p.evaluate(() => JSON.parse(localStorage.getItem('bf_v1')));
+    assert.ok(apres.run, t + ' : la séance est toujours là');
+    assert.strictEqual(apres.run.start, avant.run.start, t + ' : même heure de départ');
+    assert.strictEqual(apres.run.dur, avant.run.dur, t + ' : même durée');
+    assert.strictEqual(apres.run.sp, avant.run.sp, t + ' : même bestiole');
+    assert.strictEqual(apres.sessions.length, avant.sessions.length, t + ' : aucune séance comptée en trop ni perdue');
+    assert.ok(await p.isVisible('#timer'), t + ' : le minuteur reste affiché');
+    await refuserConsentement(p); await wait(1500);
+    const fin = await p.evaluate(() => JSON.parse(localStorage.getItem('bf_v1')));
+    assert.ok(fin.run && fin.run.start === avant.run.start, t + ' : la fenêtre de consentement n’a pas interrompu la séance');
+    assert.strictEqual(fin.sessions.length, avant.sessions.length, t + ' : la séance n’est pas comptée comme fanée');
+    assert.ok(await p.isVisible('#timer'), t + ' : le minuteur reste affiché après le choix');
+    assert.deepStrictEqual(errs, [], t + ' : aucune erreur dans la console');
+    console.log('OK ' + t);
+  } finally { await ctx.close(); }
+}
+
 // Skin de Noël : l'ambiance tenue par l'app n'est pas éteinte par le kit des thèmes (rafraîchi toutes les minutes), et revient au kit après.
 async function noel(nav, nomAppareil) {
   const t = `[${MOTEUR} · ${nomAppareil}] ambiance de Noël`;
@@ -227,6 +258,7 @@ async function noel(nav, nomAppareil) {
     for (const a of appareils) {
       for (const sc of SCENARIOS) await scenario(nav, a, sc);
       await interrompu(nav, a);
+      await seanceEnCours(nav, a);
     }
     await noel(nav, appareils[0]);
     console.log('Migration OK (' + MOTEUR + ')');
