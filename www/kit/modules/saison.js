@@ -107,21 +107,78 @@
     return c.toDataURL();
   }
 
+  /* ---------- Flocons cliquables : un appui sur un flocon le fait éclater (« poop » ou « piout ») ---------- */
+  let audioCtx = null;
+  function sonCoupe() {
+    try { if (globalThis.XlndrSon && globalThis.XlndrSon.coupe) return !!globalThis.XlndrSon.coupe(); } catch (e) {}
+    try { return localStorage.getItem('xlndr-son-muet') === '1'; } catch (e) { return false; }
+  }
+  /** Petit bruitage synthétisé (aucun fichier) : « poop » grave qui tombe ou « piout » aigu qui monte. */
+  function bruitPop(variante) {
+    if (sonCoupe()) return;
+    try {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = variante ? 'triangle' : 'sine';
+      if (variante) { o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(1500, t + .09); o.frequency.exponentialRampToValueAtTime(900, t + .16); }
+      else { o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(110, t + .14); }
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + (variante ? .18 : .16));
+      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .2);
+    } catch (e) {}
+  }
+  const INTERACTIF = 'a,button,input,select,textarea,label,summary,[role=button],[contenteditable]';
+  /** Flocon le plus proche du point (x, y en pixels écran), à moins de `rayon` pixels, ou null. */
+  function floconProche(flocons, echelle, x, y, rayon) {
+    let best = null, d2 = rayon * rayon;
+    for (const f of flocons) {
+      if (f.mort) continue;
+      const dx = (f.x + f.g / 2) * echelle - x, dy = (f.y + f.g / 2) * echelle - y, d = dx * dx + dy * dy;
+      if (d <= d2) { d2 = d; best = f; }
+    }
+    return best;
+  }
+  function ecouterAppuis() {
+    if (AMB.appuis) return; AMB.appuis = true;
+    addEventListener('pointerup', e => { // pointerup : sur iPhone, c'est lui qui débloque le son (pointerdown ne compte pas comme geste)
+      if (!AMB.id || !AMB.cv || !AMB.cv.isConnected || e.button > 0) return;
+      if (e.target && e.target.closest && e.target.closest(INTERACTIF)) return; // on n'éclate pas un flocon en visant un bouton
+      const f = floconProche(AMB.flocons, innerWidth / AMB.cv.width, e.clientX, e.clientY, 22);
+      if (!f) return;
+      f.mort = true; f.pop = 0; bruitPop(Math.random() < .5);
+      setTimeout(() => { if (f.mort) { f.mort = false; f.y = -2; f.x = Math.random() * (AMB.cv ? AMB.cv.width : 100); AMB.dessiner && AMB.dessiner(); } }, 4000); // filet : revient aussi si les animations sont réduites
+      AMB.dessiner && AMB.dessiner();
+    }, { passive: true });
+  }
+
   function demarrerNeige(cv, couleur) {
     const coul = couleur ? [couleur, couleur] : ['rgba(255,255,255,.85)', 'rgba(255,255,255,.6)'];
     const reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ctx = cv.getContext('2d');
     let flocons = [];
+    AMB.cv = cv;
     const taille = () => {
       cv.width = Math.max(60, Math.round(innerWidth / 4)); cv.height = Math.max(80, Math.round(innerHeight / 4));
       const n = Math.round(cv.width * cv.height / 500);
       flocons = Array.from({ length: n }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, v: .15 + Math.random() * .35, g: Math.random() < .25 ? 2 : 1, p: Math.random() * 6 }));
+      AMB.flocons = flocons;
     };
     const dessiner = () => {
       ctx.clearRect(0, 0, cv.width, cv.height);
-      for (const f of flocons) { ctx.fillStyle = f.g === 2 ? coul[0] : coul[1]; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.g, f.g); }
+      for (const f of flocons) {
+        if (f.mort) { // éclat : 4 éclats qui s'écartent puis le flocon repart du haut
+          if (f.pop < 7 && !reduit) {
+            const r = 1 + f.pop * .8; ctx.fillStyle = coul[0];
+            for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) ctx.fillRect(Math.round(f.x + a * r), Math.round(f.y + b * r), 1, 1);
+          }
+          continue;
+        }
+        ctx.fillStyle = f.g === 2 ? coul[0] : coul[1]; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.g, f.g);
+      }
     };
-    taille(); dessiner();
+    AMB.dessiner = dessiner;
+    taille(); dessiner(); ecouterAppuis();
     AMB.resize = () => { taille(); dessiner(); };
     if (!AMB.ecoute) { AMB.ecoute = true; addEventListener('resize', () => { if (AMB.id && AMB.resize) AMB.resize(); }); }
     if (reduit) return; // neige immobile si l'appareil demande moins d'animations
@@ -131,6 +188,7 @@
       if (!document.hidden) {
         t++;
         for (const f of flocons) {
+          if (f.mort) { if (++f.pop > 40) { f.mort = false; f.y = -2; f.x = Math.random() * cv.width; } continue; }
           f.y += f.v; f.x += Math.sin((t + f.p * 20) / 30) * .15;
           if (f.y > cv.height) { f.y = -2; f.x = Math.random() * cv.width; }
         }
@@ -177,5 +235,10 @@
     return id;
   }
 
-  return { SAISONS, ouverte, active, cle, fin, ambianceChoisie, BONNET, bonnet, dessinerBonnet, ambiance };
+  /* Une app qui pose elle-même l'ambiance (ex. un skin de saison à elle) la « réserve » : le kit des thèmes ne l'éteint plus et ne change plus la barre système.
+     reserver(true) avant d'allumer, reserver(false) pour rendre la main au kit. */
+  let RESERVEE = false;
+  function reserver(oui) { RESERVEE = !!oui; }
+  function reservee() { return RESERVEE; }
+  return { SAISONS, ouverte, active, cle, fin, ambianceChoisie, BONNET, bonnet, dessinerBonnet, ambiance, reserver, reservee };
 });

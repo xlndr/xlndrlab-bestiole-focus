@@ -1,0 +1,14 @@
+/* Thème « Bestiole focus » : identité de l'app (thème de base). Mêmes couleurs qu'avant la migration. */
+:root[data-xk-theme="bestiole-focus"] {
+  --xk-fond: #1b2a1f;
+  --xk-fond-2: #24402c;
+  --xk-encre: #1b2a1f;
+  --xk-texte: #f6fbef;
+  --xk-papier: #f6fbef;
+  --xk-accent: #9be37a;
+  --xk-accent-2: #bfe9ff;
+  --xk-accent-3: #ffd34e;
+  --xk-accent-4: #ff7fa8;
+  --xk-succes: #9be37a;
+  --xk-alerte: #ff9a3c;
+}

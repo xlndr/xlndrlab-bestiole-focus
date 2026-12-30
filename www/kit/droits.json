@@ -1,0 +1,12 @@
+{
+ "format": "xlndr-droits/v1",
+ "app": "bestiole-focus",
+ "nom": "Bestiole Focus",
+ "avantages": [
+  { "objet": "statut:premium", "nom": "Premium (offre Jardin à vie)", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:mousse", "nom": "Bestiole Mousse", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:braise", "nom": "Bestiole Braise", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:givre", "nom": "Bestiole Givre", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:cosmo", "nom": "Bestiole Cosmo", "depuis": "0.1.0", "premium": true }
+ ]
+}

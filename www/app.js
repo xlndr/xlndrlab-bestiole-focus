@@ -1,14 +1,15 @@
 /* Bestiole focus : interface. Toute la logique testable est dans logic.js (window.BF). */
 (function () {
   'use strict';
-  // Compte xlndr lab : premium donné par l'admin. Règle I-044 : un skin sorti après la version figée n'est pas inclus.
-  const PREM = k => !!(window.XlndrCompte && XlndrCompte.aAcces((k && k.depuis) || '0.1.0'));
+  // Socle commun : une bestiole payante est un droit « skin:<id> » (kit/droits.json). Une seule question : XlndrPixous.possede().
+  // Il couvre le premium (règle I-044 : une bestiole sortie après la version figée n'est pas incluse), un déblocage en pixous et un avantage offert.
   // Pixous : une bestiole verrouillée peut se débloquer en pixous quand son offre est ouverte côté serveur (« skin:<id> »).
   // Sans offre ouverte, rien ne change : la fenêtre de mesure d'avant reste.
   const pxObjet = k => 'skin:' + k.id;
   const pxOffre = k => window.XlndrPixous ? XlndrPixous.offre(pxObjet(k)) : null;
   const pxPossede = k => !!(window.XlndrPixous && XlndrPixous.possede(pxObjet(k)));
-  const ACCES = k => PREM(k) || pxPossede(k);
+  const ACCES = pxPossede;
+  const PREMIUM = () => !!(window.XlndrPixous && XlndrPixous.possede('statut:premium')); // premium « à vie » : un droit comme les autres
   const BF = window.BF;
   const $ = id => document.getElementById(id);
   const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -26,12 +27,19 @@
   // Skin de saison : ambiance (guirlande, neige, couleurs) liée à l'espèce choisie.
   const SAISON_OPTS = { vars: { '--bg': '#10232a', '--pink': '#e8394a', '--bg2': '#1d3d33' },
     fond: 'radial-gradient(circle at 50% 25%,#2d5a45 0,#10232a 65%) fixed', theme: '#10232a' };
+  // L'ambiance du skin de Noël est tenue par l'app (XS.reserver) : le kit des thèmes ne l'éteint pas. Dès que le skin change, la main revient au kit.
+  let ambianceApp = false;
   function appliquerAmbiance() {
+    if (!window.XS) return;
     const k = spOf(s.sp);
-    if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
+    if (k.saison && XS.ouverte(k.saison)) { XS.reserver(true); ambianceApp = true; XS.ambiance(k.saison, SAISON_OPTS); }
+    else if (ambianceApp) { // rend la main au kit : il rallume son propre décor de saison s'il y en a un
+      ambianceApp = false; XS.reserver(false); XS.ambiance(null, SAISON_OPTS);
+      if (window.XK && XK.rafraichir) XK.rafraichir();
+    }
   }
   function saison() {
-    const r = BF.appliquerSaison(s, undefined, k => PREM(k) || !!(window.XlndrCompte && XlndrCompte.etat().rendu));
+    const r = BF.appliquerSaison(s, undefined, k => pxPossede(k) || !!(window.XlndrCompte && XlndrCompte.etat().rendu));
     if (r) { save(); log('skin_saison', { skin: s.sp, auto: r }); }
     appliquerAmbiance();
     return r;
@@ -125,9 +133,9 @@
   };
 
   // Mesure anonyme (totaux de la semaine) : rien si le Labo est coupé.
-  function mesure(k) { if (window.XlndrN1 && s.labo !== false) XlndrN1.compter(k); }
+  function mesure(k) { if (window.XlndrLabo && s.labo !== false) XlndrLabo.compter(k); }
   // Labo déjà coupé : on efface les totaux en attente et on ne compte plus.
-  if (s.labo === false && window.XlndrN1) XlndrN1.choisir(false);
+  if (s.labo === false && window.XlndrLabo) XlndrLabo.choisir(false);
 
   function ended(res) {
     mesure('sessions_fin.' + (res === 'ok' ? 'finie' : 'abandonnee'));
@@ -250,7 +258,7 @@
   // Offre « à vie » en mode mesure : rien n'est vendu.
   let payFrom = '';
   function openPaywall(from) {
-    if (PREM({})) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
+    if (PREMIUM()) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
     payFrom = from;
     $('price').textContent = s.price;
     log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
@@ -349,7 +357,7 @@
   $('mode').onchange = () => { s.mode = $('mode').value === 'souple' ? 'souple' : 'strict'; save(); render(); log('reglage', { mode: s.mode }); };
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
-    if (window.XlndrN1) XlndrN1.choisir(s.labo);
+    if (window.XlndrLabo) XlndrLabo.choisir(s.labo);
     if (!s.labo) { s.log = []; s.door = ''; s.rated = ''; }
     save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
@@ -361,13 +369,19 @@
     const e = window.XlndrCompte ? XlndrCompte.etat() : null;
     $('compteTxt').textContent = !e ? 'Compte indisponible.' : !e.connecte ? 'Facultatif : garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab.' : (e.premium ? '★ Premium · ' : 'Connecté·e · ') + e.email;
     $('compte').textContent = e && e.connecte ? 'MON COMPTE' : 'ME CONNECTER';
-    $('buy').hidden = PREM({});
-    if (!$('s-stats').hidden || !$('s-set').hidden) renderGarden();
+    $('buy').hidden = PREMIUM();
+    if (!$('s-garden').hidden || !$('s-set').hidden) renderGarden();
   }
-  $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
-  if (window.XlndrCompte) XlndrCompte.init({ app: 'bestiole-focus', nom: 'Bestiole focus', accent: '#9be37a', onChange: updCompte }); else updCompte();
-  // Pixous (kit commun) : solde visible pour une personne connectée qui en a. Bestioles verrouillées payables en pixous quand leur offre est ouverte.
-  if (window.XlndrCompte && window.XlndrPixous) { XlndrPixous.badge($('pixous')); XlndrPixous.init({ app: 'bestiole-focus', nom: 'Bestiole focus', onChange: () => renderGarden() }); }
+  // Compte, pixous, thèmes, consentement, installation, son, hors ligne : le socle (xlndr-socle.js) branche tout et ouvre les fenêtres des boutons data-xs.
+  // Quand le compte ou les droits changent (connexion, déblocage, avantage offert ou retiré), il envoie « xs-droits » : on redessine.
+  addEventListener('xs-droits', () => { updCompte(); saison(); render(); renderGarden(); });
+  updCompte();
+  // Comptage de niveau 1 déjà déclaré dans kit/collecte.json : ouvertures, et installations (une fois par appareil, même clé qu'avant : personne n'est recompté).
+  mesure('ouvertures');
+  try {
+    const instKey = 'xlndr-n1-bestiole-focus-inst';
+    if (!localStorage.getItem(instKey) && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)) { mesure('installations'); localStorage.setItem(instKey, '1'); }
+  } catch (e) { /* stockage bloqué */ }
 
   // Reprise d'une séance après fermeture ou rechargement
   $('say').textContent = pick(SAY.idle);
@@ -389,7 +403,4 @@
   }
   if (!s.log.some(e => e.type === 'ouverture' && e.t === BF.dayKey())) log('ouverture', {});
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
 })();

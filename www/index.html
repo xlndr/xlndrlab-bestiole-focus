@@ -4,18 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bestiole focus – lâche ton téléphone, elle grandit</title>
-<script src="xlndr-son.js" data-piste="cocon" data-apres="#streak" defer></script>
 <meta name="claude:search" content="Minuteur de concentration en pixel art : on plante une graine, une petite bestiole verte pousse tant que le téléphone reste posé, et fane si on quitte l’app. Jardin des séances, statistiques de la semaine, réglages. Genre application anti-procrastination à personnage.">
 <meta name="description" content="Lance un minuteur : ta bestiole pixel grandit si tu ne touches pas ton téléphone, elle fane sinon. Hors ligne, sans compte, sans pub.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1b2a1f">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<!-- socle:scripts:debut -->
+<script src="kit/modules/saison.js?v=85a32f66"></script>
+<script src="kit/xlndr-kit.js?v=83395061" data-app="bestiole-focus" data-theme="bestiole-focus"></script>
+<script src="xlndr-compte.js?v=772f9f65" defer></script>
+<script src="kit/droits.js?v=a359fa80" defer></script>
+<script src="kit/modules/droits-calcul.js?v=b21f5e93" defer></script>
+<script src="kit/modules/xlndr-droits.js?v=d65e6504" defer></script>
+<script src="kit/modules/xlndr-labo.js?v=9ba8478e" data-app="bestiole-focus" defer></script>
+<script src="kit/modules/xlndr-consent.js?v=aa211432" data-app="bestiole-focus" data-v="1" defer></script>
+<script src="kit/modules/xlndr-install.js?v=de43ff9e" data-app="bestiole-focus" defer></script>
+<script src="kit/modules/xlndr-signal.js?v=af685ecc" data-app="bestiole-focus" defer></script>
+<script src="kit/modules/xlndr-son.js?v=fdc19d37" data-piste="cocon" data-bouton="#btnSon" defer></script>
+<script src="kit/modules/xlndr-socle.js?v=b6887792" data-app="bestiole-focus" data-nom="Bestiole Focus" data-accent="#9be37a" defer></script>
+<!-- socle:scripts:fin -->
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-:root{--ink:#1b2a1f;--bg:#1b2a1f;--bg2:#24402c;--cream:#f6fbef;--leaf:#9be37a;--yellow:#ffd34e;--pink:#ff7fa8;--sky:#bfe9ff;--grey:#9fb3a3;--deep:#0f1a12}
+:root{--ink:var(--xk-encre,#1b2a1f);--bg:var(--xk-fond,#1b2a1f);--bg2:var(--xk-fond-2,#24402c);--cream:var(--xk-papier,#f6fbef);--txt:var(--xk-texte,#f6fbef);--leaf:var(--xk-accent,#9be37a);--yellow:var(--xk-accent-3,#ffd34e);--pink:var(--xk-accent-4,#ff7fa8);--sky:var(--xk-accent-2,#bfe9ff);--grey:#9fb3a3;--deep:#0f1a12}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--cream);font-family:'Pixelify Sans',monospace;font-size:17px}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:'Pixelify Sans',monospace;font-size:17px}
 body{background:radial-gradient(circle at 50% 25%,#335a3b 0,var(--bg) 65%) fixed}
 #app{max-width:460px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom))}
 .pf{font-family:'Press Start 2P',monospace}
@@ -27,7 +40,7 @@ h2{font-family:'Press Start 2P';font-size:11px;color:var(--leaf);margin:18px 0 8
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
 .btn:disabled{opacity:.35;cursor:default;transform:none}
 .btn[aria-pressed=true]{outline:3px solid var(--yellow);outline-offset:2px}
-.btn.leaf{background:var(--leaf)}.btn.pink{background:var(--pink)}.btn.sky{background:var(--sky)}.btn.ghost{background:transparent;color:var(--cream);border-color:var(--grey);box-shadow:none}
+.btn.leaf{background:var(--leaf)}.btn.pink{background:var(--pink)}.btn.sky{background:var(--sky)}.btn.ghost{background:transparent;color:var(--txt);border-color:var(--grey);box-shadow:none}
 .btn.sm{font-size:8px;padding:8px;min-height:44px}
 .btn.big{font-size:13px;padding:16px 22px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -35,7 +48,7 @@ h2{font-family:'Press Start 2P';font-size:11px;color:var(--leaf);margin:18px 0 8
 canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #pet{width:min(70vw,276px);height:min(70vw,276px);margin:4px auto 0;cursor:pointer}
 .bubble{margin:2px auto 6px;max-width:320px;text-align:center;font-size:16px;min-height:2.6em}
-.timer{font-family:'Press Start 2P';font-size:30px;text-align:center;color:var(--cream);text-shadow:3px 3px 0 #000;margin:4px 0 8px;letter-spacing:2px}
+.timer{font-family:'Press Start 2P';font-size:30px;text-align:center;color:var(--txt);text-shadow:3px 3px 0 #000;margin:4px 0 8px;letter-spacing:2px}
 .bar{height:16px;border:3px solid #000;background:var(--deep);max-width:280px;margin:0 auto;position:relative}
 .bar i{position:absolute;inset:0;width:0;background:repeating-linear-gradient(90deg,var(--leaf) 0 8px,#7fcf5f 8px 16px);transition:width .5s}
 .durs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
@@ -49,7 +62,7 @@ canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .grid canvas{width:100%;aspect-ratio:1;background:var(--deep);border:2px solid #000}
 .skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px}
-.skin{font-family:inherit;background:var(--deep);border:3px solid #000;padding:4px;cursor:pointer;position:relative;text-align:center;font-size:12px;color:var(--cream)}
+.skin{font-family:inherit;background:var(--deep);border:3px solid #000;padding:4px;cursor:pointer;position:relative;text-align:center;font-size:12px;color:var(--txt)}
 .skin canvas{width:100%;aspect-ratio:1}
 .skin.on{border-color:var(--yellow)}
 .skin .lock{position:absolute;top:2px;right:4px;font-size:12px}
@@ -82,7 +95,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 <body>
 <div id="app">
   <section id="s-home">
-    <div class="top"><h1>BESTIOLE<br>FOCUS</h1><span class="streak" id="streak" title="Série : jours d'affilée avec au moins une bestiole adulte">🌱 0 j</span></div>
+    <div class="top"><h1>BESTIOLE<br>FOCUS</h1><span class="streak" id="streak" title="Série : jours d'affilée avec au moins une bestiole adulte">🌱 0 j</span><button class="btn ghost sm" id="btnSon" type="button">Son</button></div>
     <canvas id="pet" class="px" width="32" height="32" role="button" tabindex="0" aria-label="Ta bestiole : touche-la pour qu’elle parle"></canvas>
     <p class="bubble" id="say" aria-live="polite"></p>
     <div id="idle">
@@ -124,7 +137,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 
     <h2>COMPTE XLNDR LAB</h2>
     <p class="small" id="compteTxt"></p>
-    <div class="row"><button class="btn sky sm" id="compte">ME CONNECTER</button><button class="btn sm" id="pixous" aria-label="Mes pixous" hidden></button></div>
+    <div class="row"><button class="btn sky sm" id="compte" data-xs="compte">ME CONNECTER</button><button class="btn sm" id="pixous" data-xs="pixous" aria-label="Mes pixous" hidden></button></div>
 
     <h2>LE LABO</h2>
     <p class="small">Le Labo garde sur ton téléphone quelques chiffres anonymes (au jour près, sans heure ni nom). En plus, des totaux anonymes de la semaine sont envoyés (voir Confidentialité). Couper le Labo arrête tout.</p>
@@ -137,6 +150,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
       <button class="btn sky sm" id="rate">Noter le jeu</button>
       <button class="btn leaf sm" id="send">Envoyer mes données</button>
     </div>
+    <div class="row"><button class="btn sky sm" data-xs="themes" type="button">🎨 Thèmes</button><button class="btn sky sm" data-xs="choix" type="button">🔒 Mes choix</button><button class="btn sky sm" data-xs="signaler" type="button">📱 Ça marche pas sur mon iPhone</button></div>
     <div class="row"><a class="btn sky sm" id="retour" href="https://catalogue.xlndrlab.online/avis?app=bestiole-focus" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Faire un retour</a></div>
     <div class="row"><button class="btn ghost sm" id="reset">Tout remettre à zéro</button></div>
     <p class="small" style="text-align:center"><a href="legal.html">Mentions légales et confidentialité</a> · <a id="kofi" href="https://ko-fi.com/xlndr" target="_blank" rel="noopener">Soutenir xlndr sur Ko-fi</a><br>Bestiole focus <span id="ver"></span> · xlndr lab</p>
@@ -205,12 +219,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="xlndr-compte.js"></script>
-<script src="xlndr-pixous.js"></script>
-<script src="saison.js"></script>
 <script src="logic.js"></script>
-<script src="kit/modules/xlndr-labo.js" data-app="bestiole-focus"></script>
-<script src="kit/modules/xlndr-n1.js" data-app="bestiole-focus"></script>
-<script src="app.js"></script>
+<script src="app.js" defer></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 /* Bestiole focus : logique pure (sans DOM), testée par `npm test`.
    Navigateur : window.BF ; Node : require('./www/logic.js'). */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./saison.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./kit/modules/saison.js'));
   else root.BF = factory(root.XS);
 })(typeof self !== 'undefined' ? self : this, function (XS) {
   'use strict';
 
   const APP = 'bestiole-focus';
-  const VERSION = '0.1.11';
+  const VERSION = '0.1.12';
   const STORE_KEY = 'bf_v1';
   const LOG_MAX = 200, SESS_MAX = 1000;
   const DURATIONS = [10, 25, 45, 60]; // minutes proposées

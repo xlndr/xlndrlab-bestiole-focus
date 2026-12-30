@@ -7,9 +7,11 @@ const D = process.env.SHOT_DIR || '/tmp';
   const p = await ctx.newPage();
   // Serveur du compte joint (offres pixous, compte) : l'atelier n'a pas de réseau, on répond « rien d'ouvert ».
   await ctx.route('https://compte.xlndrlab.online/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offres":[]}' }));
-  await p.clock.install();
+  await p.clock.install({ time: new Date(2026, 5, 15, 12, 0, 0) }); // hors saison de Noël : sinon la neige du kit alourdit la simulation
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto('http://localhost:8080/'); await p.clock.runFor(800);
+  await p.click('#xc-r'); // fenêtre « Tes données, ton choix » du socle : refuser
+  for (const b of ['[data-xs=themes]', '[data-xs=choix]']) if (!(await p.locator(b).count())) throw new Error('bouton du socle absent : ' + b);
   await p.screenshot({ path: D + '/1-accueil.png' });
   await p.click('#durs >> text=25 min'); await p.click('#go'); await p.clock.runFor(600);
   if (await p.isHidden('#busy')) throw new Error('séance non lancée');
@@ -43,6 +45,8 @@ const D = process.env.SHOT_DIR || '/tmp';
   for (const t of ['paywall', 'note_fun', 'porte_mystere', 'focus_ok', 'focus_fane', 'focus_debut']) if (!types.includes(t)) throw new Error('journal sans ' + t);
   if (JSON.stringify(st.sessions).match(/T\d\d:\d\d|\d{13}/) || JSON.stringify(st.log).match(/T\d\d:\d\d|\d{13}/)) throw new Error('heure dans les données');
   await p.click('nav >> text=FOCUS');
+  // le socle n'enregistre le service worker qu'en https : ici on l'enregistre à la main, puis on recharge pour qu'il prenne la main
+  await p.evaluate(() => navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)); await p.reload(); await p.clock.runFor(600);
   await p.context().setOffline(true); await p.reload(); await p.clock.runFor(500);
   if (!(await p.textContent('#go')).includes('PLANTER')) throw new Error('hors ligne');
   // raccourci d'icône « Lancer une séance » (hors ligne aussi) : séance lancée, adresse nettoyée, pas de double départ
